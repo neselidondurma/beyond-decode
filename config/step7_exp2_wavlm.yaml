@@ -1,0 +1,349 @@
+input:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  features_config: config/step4_features_wavlm.yaml
+  probing_config: config/step5_probing_wavlm.yaml
+  synthetic_config: config/step6_synthetic.yaml
+  cv_config: config/5foldncv.yaml
+  plotting_config: config/plotting/plotting.yaml
+  exp_control_config: config/exp2_3_control_wavlm.yaml
+
+  folds_csv: results/step2/folds_fixed.csv
+
+  feature_manifest_csv: results/wavlm/step4/wavlm_feature_manifest.csv
+
+  chunk_audit_csv: results/wavlm/step4/wavlm_chunk_audit.csv
+
+  model_index_csv: results/wavlm/step5/step5_model_index.csv
+  step5_predictions_csv: results/wavlm/step5/probe_predictions.csv
+
+  synthetic_audio_manifest_csv: results/step6/synthetic_audio_manifest.csv
+  synthetic_segment_manifest_csv: results/step6/synthetic_segment_manifest.csv
+
+partition:
+  use: DEV
+  expected_n: 166
+  forbidden: FINAL_TEST
+  forbidden_expected_n: 71
+  final_test_used: false
+
+target:
+  name: diagnosis
+  task: classification
+  column: diagnosis
+  positive_class: AD
+  negative_class: CN
+  class_display_names:
+    AD: AD
+    CN: HC
+  subgroup_column_names:
+    AD: mean_delta_z_AD
+    CN: mean_delta_z_HC
+
+  score:
+    function: decision_function
+    name: AD logit
+    expect_estimator_class: LogisticRegression
+    estimator_step_name: model
+    scaler_step_name: scaler
+    expect_classes: [0, 1]
+    expect_positive_class_index: 1
+    crosscheck_sidecar_positive_class: true
+    decision_threshold: 0.0
+
+streams: [FULL, PAT, SIL]
+
+streams_with_segments: [PAT, SIL]
+streams_whole_recording: [FULL]
+
+layers:
+  id_pattern: "layer_{index:02d}"
+  hidden_dim: 1024
+  n_layers_in_npz: 25
+  analysis_role:
+    primary: primary
+    exploratory: exploratory
+
+assert_matches_step6_config: true
+
+models:
+  from_probing_config: models
+  dir: results/wavlm/step5/models
+  condition: real
+  path_pattern: "{models_dir}/{condition}/{stream}/{layer_id}/outer_fold_{outer_fold}.joblib"
+  expect_n_models: 375
+  refit: false
+  verify_sha256: true
+  read_sidecar: true
+  sidecar_suffix: .json
+
+evaluation:
+  delta_definition: "z(degraded) - z(clean)"
+  positive_means: "more AD-like"
+  negative_means: "more HC-like"
+
+  pair_on: [participant_id, stream, layer]
+  assert_same_outer_fold_both_arms: true
+  assert_same_model_both_arms: true
+  assert_every_subject_paired: true
+  drop_unpaired: false
+
+  assert_logit_orientation: true
+
+  crosscheck_z_clean_against_step5: true
+  crosscheck_tolerance: 1.0e-8
+
+  prediction_from: predict
+  assert_predict_matches_decision_sign: true
+
+  assert_feature_shape: [25, 1024]
+  assert_all_finite: true
+  assert_arms_differ: true
+
+sharding:
+  unit: stream_condition
+  stride: true
+  per_task_outputs_only: true
+
+statistics:
+
+  controls_on: true
+
+  effect:
+    estimator: mean_of_subject_deltas
+    ci:
+      method: t
+      level: 0.95
+    std_ddof: 1
+
+  permutation:
+    enabled: true
+    n_permutations: 10000
+    sign_flip_seed: 71
+    statistic: abs_t
+    tail: two_sided
+    shared_across: [layer, stream, condition]
+    subject_order: sorted_participant_id
+    record_sign_flip_sha256: true
+    identity_draw_is_the_plus_one: true
+
+    p_value_formula: "(1 + n_ge) / (B + 1)"
+    p_floor_expected: 9.999000099990002e-05
+
+  correction:
+    method: max_statistic
+    family: [stream, condition]
+    over: layer
+    alpha: 0.05
+    also_report_bonferroni: true
+    primary_layer_pvalue: p_perm
+
+  subgroups:
+    by: diagnosis
+    groups: [AD, CN]
+    inferential: false
+
+  secondary:
+    balanced_accuracy: true
+    auc: true
+    prediction_flip_rate: true
+    pooled_across_folds: true
+    report_clean_and_degraded: true
+    flip_definition: "pred_degraded != pred_clean"
+
+outputs:
+  step7_dir: results/wavlm/step7
+  reports_dir: reports/wavlm/step7
+
+  intervention_index_csv: results/wavlm/step7/step7_intervention_index.csv
+  model_audit_csv: results/wavlm/step7/step7_model_audit.csv
+  timestamp_audit_csv: results/wavlm/step7/step7_timestamp_audit.csv
+
+  shard_dir: results/wavlm/step7/shards
+  shard_effects_pattern: results/wavlm/step7/shards/exp2_subject_effects_shard{shard}.csv
+  shard_metadata_pattern: results/wavlm/step7/shards/run_metadata_shard{shard}.json
+
+  subject_effects_csv: results/wavlm/step7/exp2_subject_effects.csv
+  summary_csv: results/wavlm/step7/exp2_summary.csv
+
+  max_null_csv: results/wavlm/step7/exp2_signflip_max_null.csv
+  save_full_null: false
+
+  run_metadata_json: results/wavlm/step7/step7_run_metadata.json
+  permutation_metadata_json: results/wavlm/step7/step7_permutation_metadata.json
+
+  validation_report_txt: results/wavlm/step7/step7_validation_report.txt
+
+  degradation_table_tex: reports/wavlm/step7/exp2_degradation_table.tex
+
+  degradation_full_sweep_csv: reports/wavlm/step7/exp2_degradation_full_sweep.csv
+
+  figure_stem: exp2_delta_logit_by_layer
+  figure_group_stem: exp2_delta_logit_by_layer_by_group
+  figure_formats: [pdf, png]
+  source_data_suffix: _source_data.csv
+
+  subject_effect_columns:
+    - subject_id
+    - fold
+    - diagnosis
+    - stream
+    - layer
+    - concept
+    - severity
+    - z_clean
+    - z_degraded
+    - delta_z
+    - pred_clean
+    - pred_degraded
+    - prediction_flip
+    - condition
+    - layer_id
+    - analysis_role
+    - partition
+    - diagnosis_display
+    - y_true
+
+  summary_columns:
+    - stream
+    - layer
+    - concept
+    - severity
+    - n
+    - mean_delta_z
+    - ci95_low
+    - ci95_high
+    - p_perm
+    - mean_delta_z_AD
+    - mean_delta_z_HC
+    - delta_balanced_accuracy
+    - delta_auc
+    - flip_rate
+    - p_perm_maxT
+    - condition
+    - layer_id
+    - analysis_role
+    - sd_delta_z
+    - se_delta_z
+    - t_statistic
+    - abs_t_observed
+    - n_AD
+    - n_HC
+    - sd_delta_z_AD
+    - sd_delta_z_HC
+    - balanced_accuracy_clean
+    - balanced_accuracy_degraded
+    - auc_clean
+    - auc_degraded
+    - n_flips
+    - n_permutations
+    - n_ge_observed
+    - n_ge_observed_maxnull
+    - p_bonferroni
+    - null_mean_abs_t
+    - null_sd_abs_t
+    - null_q95_abs_t
+    - maxnull_q95_abs_t
+    - significant_uncorrected
+    - significant_maxT
+    - family
+
+figures:
+  colors:
+    conditions_key: step6_conditions
+    groups_key: diagnosis_groups
+    reference_key: reference
+    zero_line: zero_line
+    ci_band_alpha: ci_band_alpha
+    primary_layer_marker: primary_layer_marker
+
+  primary:
+    panel_by: stream
+    series_by: condition
+    x: layer
+    y: mean_delta_z
+    ci: [ci95_low, ci95_high]
+    ci_style: ribbon
+    zero_reference_line: true
+    mark_primary_layer: true
+    x_label: "HuBERT-large layer (00 = pre-transformer)"
+    y_label: "mean $\\Delta$ AD logit  (degraded $-$ clean)"
+    title: "Experiment 2: intervention effect on the frozen clean-trained AD decision"
+    figsize: [9.0, 6.0]
+    dpi: 300
+    marker: o
+    markersize: 3.5
+    linewidth: 1.4
+
+  secondary_by_group:
+    enabled: true
+    panel_by: [stream, condition]
+    series_by: diagnosis
+    zero_reference_line: true
+    mark_primary_layer: true
+    y_label: "mean $\\Delta$ AD logit"
+    figsize: [11.0, 6.0]
+    dpi: 300
+
+  write_source_data: true
+
+validation:
+  assert_n_dev: 166
+  assert_dev_only: true
+  assert_no_final_test_anywhere: true
+  assert_every_dev_has_outer_fold: true
+
+  assert_all_folds_evaluated: true
+  assert_expected_row_count: true
+  assert_no_duplicate_subject_condition_rows: true
+  assert_no_missing_subject_condition_rows: true
+  assert_every_subject_out_of_fold: true
+
+  assert_no_refit_in_step7: true
+  assert_models_are_step5_frozen: true
+  assert_same_model_both_arms: true
+  assert_identical_timestamps_clean_vs_degraded: true
+  assert_same_segment_count_both_arms: true
+  forbidden_imports:
+    - GridSearchCV
+    - RandomizedSearchCV
+    - cross_val_score
+    - cross_validate
+    - StratifiedKFold
+    - train_test_split
+  forbidden_method_calls:
+    - .fit(
+    - .fit_transform(
+    - .partial_fit(
+
+  assert_summary_covers_every_configuration: true
+  assert_one_pvalue_per_configuration: true
+  assert_p_floor: true
+  assert_p_maxt_ge_p_perm: true
+  assert_single_sign_flip_matrix: true
+  assert_signflip_not_regenerated_noise: true
+
+  assert_figures_exist: false
+  assert_source_data_exists: false
+  assert_no_hardcoded_colors: true
+  color_literal_pattern: "#[0-9a-fA-F]{6}\\b"
+  forbidden_color_names:
+    - "color=\"red\""
+    - "color='red'"
+    - "color=\"blue\""
+    - "color='blue'"
+    - "color=\"green\""
+    - "color='green'"
+    - "color=\"black\""
+    - "color='black'"
+    - "color=\"gray\""
+    - "color='gray'"
+    - "color=\"tab:"
+    - "color='tab:"
+
+  assert_delta_equals_difference: true
+  assert_z_clean_matches_step5: true
+  assert_summary_mean_matches_subject_rows: true
+  assert_flip_rate_matches_subject_rows: true
+  numeric_tolerance: 1.0e-8
+

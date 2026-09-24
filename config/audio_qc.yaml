@@ -1,0 +1,36 @@
+clipping:
+  clipdetect_max_threshold: 0.995
+  clipdetect_min_threshold: 0.995
+
+basic_checks:
+  allowed_sample_rates_hz: null
+  allowed_channels: [1, 2]
+  min_duration_sec: 0.5
+  amplitude_min: -1.0
+  amplitude_max: 1.0
+  amplitude_tolerance: 0.000001
+
+vad:
+  sample_rate_hz: 16000
+  frame_ms: 30
+  aggressiveness: 2
+
+reverb_proxy:
+  pre_frames: 2
+  tail_frames: 2
+  gap_frames: 1
+  floor_frames: 3
+
+silence:
+  frame_ms: 30
+  rms_threshold_db: -50.0
+
+spectrum:
+  hf_cutoff_hz: 4000
+  rolloff_frac: 0.9
+
+srmr:
+  resample_rate_hz: 16000
+  fast: true
+  norm: false
+

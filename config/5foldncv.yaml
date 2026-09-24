@@ -1,0 +1,23 @@
+n_outer: 5
+n_inner: 5
+seed: 42
+
+shuffle_seed: 43
+
+permutation_seed: 44
+
+regression:
+  primary_metric: r2
+  shuffled_chance_bound: 0.10
+  metrics:
+    r2:           {scorer: r2, sign: 1}
+    mae:          {scorer: neg_mean_absolute_error, sign: -1}
+    spearman_rho: {scorer: spearman, sign: 1}
+
+classification:
+  primary_metric: balanced_accuracy
+  shuffled_chance_bound: 0.60
+  metrics:
+    balanced_accuracy: {scorer: balanced_accuracy, sign: 1}
+    f1_macro:          {scorer: f1_macro, sign: 1}
+    roc_auc:           {scorer: roc_auc, sign: 1}

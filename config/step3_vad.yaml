@@ -1,0 +1,81 @@
+data:
+  root: data/Adresso
+  output_root: results/step3
+
+splits:
+  train:
+    audio_dir: data/Adresso/train_split/preprocessed
+    segmentation_dir: data/Adresso/train_split/segmentation
+    has_interviewer_annotation: false
+  test:
+    audio_dir: data/Adresso/test_split/preprocessed
+    segmentation_dir: data/Adresso/test_split/segmentation
+    has_interviewer_annotation: true
+
+audio:
+  supported_extensions:
+    - .wav
+  target_sample_rate: null
+
+segmentation:
+  speaker_column: speaker
+  begin_column: begin
+  end_column: end
+  time_unit: ms
+
+pyannote:
+  expected_version: "3.1.1"
+  require_expected_version: false
+
+  segmentation_model: "pyannote/segmentation"
+
+  device: auto
+
+  vad:
+    onset: 0.767
+    offset: 0.377
+    min_duration_on: 0.136
+    min_duration_off: 0.067
+
+annotation:
+  manual_segmentations_config: config/manual_segmentations.yaml
+
+  participant_labels:
+    - PAR
+
+  interviewer_labels:
+    - INV
+    - INT
+
+  ignore_interviewer_rows_when_unannotated: true
+
+  vad_positive_assignment: max_overlap
+
+  split_at_speaker_boundaries: true
+
+  no_overlap_label: ERR
+
+  output_labels:
+    silence: SIL
+    participant: PAR
+    interviewer: INT
+    overlap: OVERLAP
+    error: ERR
+
+missing_segmentation:
+  policy: assume_participant
+  emit_manual_listening_csv: true
+
+manual_listening:
+  sil_fraction_low: 0.05
+  sil_fraction_high: 0.80
+
+validation:
+  time_tolerance_sec: 0.001
+  minimum_chunk_duration_sec: 0.0
+
+runtime:
+  overwrite: false
+  fail_on_missing_audio: true
+  fail_on_invalid_annotation: true
+  seed: 42

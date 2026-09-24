@@ -1,0 +1,523 @@
+input:
+  qc_config: config/qc_values.yaml
+  pat_config: config/pat_streams.yaml
+  sil_config: config/sil_streams.yaml
+  features_config: config/step4_features.yaml
+
+  qc_table_csv: results/qc/full_recording_qc.csv
+  cohort_csv: results/step1/cohort.csv
+
+  pat_manifest_csv: results/step3/pat_chunks_manifest.csv
+  pat_summary_csv: results/step3/pat_participant_summary.csv
+
+  sil_manifest_csv: results/step3/sil_chunks_manifest.csv
+  sil_summary_csv: results/step3/sil_participant_summary.csv
+
+  vad_is_never_rerun: true
+  segmentation_is_never_recomputed: true
+
+partitions:
+  DEV:
+    split: train
+    expected_n: 166
+  FINAL_TEST:
+    split: test
+    expected_n: 71
+
+expected_n_participants: 237
+
+seed: 42
+sample_rate_hz: 16000
+dtype: float32
+
+conditions:
+  ORIGINAL:
+    distortion: none
+    strength: none
+    generate: false
+    target_snr_db: null
+    target_t60_sec: null
+
+  SNR_WHITE_20DB:
+    distortion: snr_additive
+    strength: 20db
+    generate: true
+    target_snr_db: 20.0
+    target_t60_sec: null
+  SNR_WHITE_15DB:
+    distortion: snr_additive
+    strength: 15db
+    generate: false
+    target_snr_db: 15.0
+    target_t60_sec: null
+  SNR_WHITE_10DB:
+    distortion: snr_additive
+    strength: 10db
+    generate: true
+    target_snr_db: 10.0
+    target_t60_sec: null
+  SNR_WHITE_5DB:
+    distortion: snr_additive
+    strength: 5db
+    generate: true
+    target_snr_db: 5.0
+    target_t60_sec: null
+  SNR_WHITE_0DB:
+    distortion: snr_additive
+    strength: 0db
+    generate: true
+    target_snr_db: 0.0
+    target_t60_sec: null
+  SNR_WHITE_M5DB:
+    distortion: snr_additive
+    strength: m5db
+    generate: false
+    target_snr_db: -5.0
+    target_t60_sec: null
+
+  SNR_REAL_20DB:
+    distortion: snr_real_noise
+    strength: 20db
+    generate: true
+    target_snr_db: 20.0
+    target_t60_sec: null
+  SNR_REAL_15DB:
+    distortion: snr_real_noise
+    strength: 15db
+    generate: false
+    target_snr_db: 15.0
+    target_t60_sec: null
+  SNR_REAL_10DB:
+    distortion: snr_real_noise
+    strength: 10db
+    generate: true
+    target_snr_db: 10.0
+    target_t60_sec: null
+  SNR_REAL_5DB:
+    distortion: snr_real_noise
+    strength: 5db
+    generate: true
+    target_snr_db: 5.0
+    target_t60_sec: null
+  SNR_REAL_0DB:
+    distortion: snr_real_noise
+    strength: 0db
+    generate: true
+    target_snr_db: 0.0
+    target_t60_sec: null
+  SNR_REAL_M5DB:
+    distortion: snr_real_noise
+    strength: m5db
+    generate: false
+    target_snr_db: -5.0
+    target_t60_sec: null
+
+  REVERB_SIM_T60_0P3:
+    distortion: reverb
+    strength: t60_0p3
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.3
+  REVERB_SIM_T60_0P5:
+    distortion: reverb
+    strength: t60_0p5
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.5
+  REVERB_SIM_T60_0P7:
+    distortion: reverb
+    strength: t60_0p7
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.7
+  REVERB_SIM_T60_0P9:
+    distortion: reverb
+    strength: t60_0p9
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.9
+
+  REVERB_REAL_T60_0P3:
+    distortion: reverb_real_rir
+    strength: t60_0p3
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.3
+  REVERB_REAL_T60_0P5:
+    distortion: reverb_real_rir
+    strength: t60_0p5
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.5
+  REVERB_REAL_T60_0P7:
+    distortion: reverb_real_rir
+    strength: t60_0p7
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.7
+  REVERB_REAL_T60_0P9:
+    distortion: reverb_real_rir
+    strength: t60_0p9
+    generate: true
+    target_snr_db: null
+    target_t60_sec: 0.9
+
+n_conditions: 21
+
+external_data:
+  musan:
+    dataset_name: MUSAN
+    openslr_id: SLR17
+    resource_url: https://www.openslr.org/17/
+    archive_url: https://www.openslr.org/resources/17/musan.tar.gz
+    archive_filename: musan.tar.gz
+    license: CC BY 4.0
+    root: data/external/openslr/SLR17_MUSAN/musan
+    allowed_noise_glob: "noise/**/*.wav"
+
+  rirs_noises:
+    dataset_name: RIRS_NOISES
+    openslr_id: SLR28
+    resource_url: https://www.openslr.org/28/
+    archive_url: https://www.openslr.org/resources/28/rirs_noises.zip
+    archive_filename: rirs_noises.zip
+    license: Apache 2.0
+    root: data/external/RIRS_NOISES/RIRS_NOISES
+    real_rir_list: real_rirs_isotropic_noises/rir_list
+
+noise:
+  snr_db_grid: [20.0, 15.0, 10.0, 5.0, 0.0, -5.0]
+
+  families:
+    white:
+      source_type: synthetic
+      noise_type: gaussian_white
+      seed: 42
+      same_realization_across_strengths: true
+      noise_id_pattern: "{participant_id}_gwn_{seed}"
+      noise_offset: NA
+
+    real_musan:
+      source_type: corpus
+      noise_type: real_recorded
+      corpus: SLR17_MUSAN
+      category: noise
+      source_pool: musan/noise
+
+      screening:
+        min_rms_dbfs: -55.0
+        max_clip_fraction: 0.001
+        max_rms_db_spread: 20.0
+        percentile_window_sec: 1.0
+
+      ranking_order: [rms_db_spread_asc, duration_sec_desc, source_path_asc]
+
+      preview_seconds: 25.0
+
+      human_approved: true
+      approved_noise_path: data/external/openslr/SLR17_MUSAN/musan/noise/free-sound/noise-free-sound-0842.wav
+      approved_noise_sha256: 41d47360db987e500ba83b4f62ac5da9d97ed692ab55ab85e20d8fdbd751a79c
+      approved_candidate_rank: 1
+
+      source_start_sample: 0
+      same_source_across_all_participants: true
+      same_segment_start_across_all_participants: true
+      same_source_across_all_snr_strengths: true
+      same_realization_across_strengths: true
+
+      noise_id_pattern: "musan_{noise_source_id}"
+      noise_offset: 0
+
+snr_power_region:
+  definition: frozen_pat_union
+  source: results/step3/pat_chunks_manifest.csv
+  sample_rule: "round(sec * 16000)"
+  merge_overlapping_intervals: true
+  same_region_across_strengths: true
+
+  min_region_sec: 0.5
+  on_empty_region: fail
+
+reverb:
+  target_t60_grid: [0.3, 0.5, 0.7, 0.9]
+
+  families:
+    simulated:
+      implementation: pyroomacoustics.ShoeBox
+      method: image_source
+
+      room:
+        dimensions: [6.0, 5.0, 3.0]
+        source_position: [2.0, 2.4, 1.5]
+        microphone_position: [2.36, 2.56, 1.42]
+        source_mic_distance_m: 0.402
+        speed_of_sound_mps: 343.0
+      preserve_geometry_across_strengths: true
+
+      absorption_solver: inverse_sabine
+
+      calibrate_to_measured_t60: true
+      calibration:
+        method: bisection_on_requested_t60
+        search_bounds_sec: [0.05, 1.5]
+        tolerance_sec: 0.005
+        max_iterations: 40
+
+      measure_achieved_t60: true
+      measure_decay_db: 60
+      secondary_decay_db: [30, 20]
+      report_t60_deviation_over_sec: 0.02
+
+      rir_id_pattern: "shoebox_6x5x3_t60_{t60_tag}"
+
+      alignment: direct_path_peak
+      crop: to_original_sample_count
+
+    real_measured:
+      corpus_name: openslr_28_rirs_noises_real_rir
+      corpus_dir: data/external/RIRS_NOISES/RIRS_NOISES/real_rirs_isotropic_noises
+      selection: nearest_measured_t60
+      measure_decay_db: 60
+      secondary_decay_db: [30, 20]
+      report_t60_deviation_over_sec: 0.05
+      rir_id_pattern: "real_rir_{source_file_stem}"
+      alignment: direct_path_peak
+      crop: to_original_sample_count
+
+amplitude:
+  compute_in: float64
+  write_as: float32
+  prevent_clipping: true
+  peak_limit: 0.99
+  clip_policy: global_rescale
+  assert_finite: true
+  preserve_num_samples: true
+  preserve_sample_rate: true
+
+streams:
+  FULL:
+    enabled: true
+    source: preprocessed_recording
+    generated_from: original_full
+  PAT:
+    enabled: true
+    source: frozen_pat_manifest
+    generated_from: synthetic_full
+    concatenate: false
+  SIL:
+    enabled: true
+    source: frozen_sil_manifest
+    manifest_csv: results/step3/sil_chunks_manifest.csv
+    generated_from: synthetic_full
+    concatenate: false
+
+n_streams: 3
+n_datasets_expected: 63
+
+output:
+  synthetic_root_pattern: "data/Adresso/{split}_split/synthetic/{distortion}/{strength}"
+  path_rewrite_from: "data/Adresso/{split}_split/"
+  path_rewrite_to: "data/Adresso/{split}_split/synthetic/{distortion}/{strength}/"
+
+  assert_matches_step4_path_rewrite: true
+
+  save_wav: true
+  wav_subtype: FLOAT
+
+  rebuild_policy: clean_rebuild
+  resume: validate_then_skip
+
+  atomic_writes: true
+  tmp_suffix: ".tmp"
+
+fingerprint:
+  enabled: true
+  generator_version: 3
+  algorithm: sha256
+  sidecar_path_pattern: results/step6/fingerprints/{condition}/{participant_id}.json
+
+  components:
+    - generator_version
+    - synthetic_config_hash
+    - participant_id
+    - condition
+    - distortion
+    - strength
+    - source_sha256
+    - source_num_samples
+    - sample_rate_hz
+    - noise_type
+    - noise_seed
+    - noise_source_sha256
+    - target_snr_db
+    - snr_region_signature
+    - room_geometry
+    - target_t60_sec
+    - requested_t60_sec
+    - calibrated_absorption
+    - measured_t60_sec
+    - rir_id
+    - rir_direct_path_samples
+    - alignment
+    - pat_boundary_signature
+    - sil_boundary_signature
+
+  config_blocks:
+    - noise
+    - snr_power_region
+    - reverb
+    - amplitude
+
+qc:
+  streams: [FULL]
+  metrics: [wada_snr_db, srmr]
+  reuse_step1_implementation: true
+  qc_config: config/qc_values.yaml
+
+  paired: true
+  delta_definition: "synthetic - original"
+
+  wada_ceiling_db: 100.0
+  wada_ceiling_tolerance_db: 0.1
+
+  crosscheck_original_against_step1: true
+  crosscheck_tolerance:
+    wada_snr_db: 1.0e-6
+    srmr: 1.0e-6
+
+  correlations: [pearson, spearman]
+  correlation_pairs: [[wada_snr_db, srmr]]
+  summary_statistics: [n, mean, std, median, min, max]
+
+  severity_check:
+    families:
+      snr_additive:    {metric: delta_wada_snr_db, order_by: target_snr_db, direction: descending}
+      snr_real_noise:  {metric: delta_wada_snr_db, order_by: target_snr_db, direction: descending}
+      reverb:          {metric: delta_srmr,        order_by: target_t60_sec, direction: ascending}
+      reverb_real_rir: {metric: delta_srmr,        order_by: target_t60_sec, direction: ascending}
+    on_exception: report
+
+validation:
+  assert_file_exists: true
+  assert_sample_rate: true
+  assert_num_samples_equals_original: true
+  assert_finite: true
+  assert_no_unintended_clipping: true
+
+  assert_no_vad_rerun: true
+  assert_segment_ids_match_original: true
+  assert_timestamps_match_original: true
+  assert_all_chunk_paths_exist: true
+  assert_chunk_durations_positive: true
+  assert_cross_condition_timestamp_identity: true
+  assert_chunk_sample_counts_match_original: true
+
+  assert_n_conditions: 21
+  assert_n_streams: 3
+  assert_n_datasets: 63
+  expected_materialised_datasets: 51
+
+  assert_noise_reproducible: true
+  noise_reproducibility_tolerance: 1.0e-6
+  noise_reproducibility_sample_n: 24
+
+outputs:
+  step6_dir: results/step6
+  reports_dir: reports/step6
+
+  generation_index_csv: results/step6/step6_generation_index.csv
+
+  rir_dir: results/step6/rir
+  rir_path_pattern: results/step6/rir/{rir_id}.npy
+  rir_metadata_json: results/step6/rir/rir_metadata.json
+
+  external_acoustic_datasets_manifest_csv: results/step6/external_acoustic_datasets_manifest.csv
+  real_noise_selection_manifest_csv: results/step6/real_noise_selection_manifest.csv
+  real_noise_preview_wav: results/step6/real_noise_preview.wav
+  real_rir_index_csv: results/step6/real_rir_index.csv
+  real_rir_selection_manifest_csv: results/step6/real_rir_selection_manifest.csv
+
+  shard_dir: results/step6/manifests
+  shard_audio_manifest_pattern: results/step6/manifests/audio_shard{shard}.csv
+  shard_segment_manifest_pattern: results/step6/manifests/segment_shard{shard}.csv
+  shard_qc_pattern: results/step6/manifests/qc_shard{shard}.csv
+  shard_metadata_pattern: results/step6/manifests/run_metadata_shard{shard}.json
+
+  audio_manifest_csv: results/step6/synthetic_audio_manifest.csv
+  segment_manifest_csv: results/step6/synthetic_segment_manifest.csv
+  qc_csv: results/step6/synthetic_qc.csv
+  qc_summary_csv: results/step6/synthetic_qc_summary.csv
+  cross_effect_csv: results/step6/synthetic_cross_effect_matrix.csv
+  severity_exceptions_csv: results/step6/synthetic_severity_exceptions.csv
+  failures_csv: results/step6/step6_failures.csv
+
+  index_metadata_json: results/step6/step6_index_metadata.json
+  run_metadata_json: results/step6/step6_run_metadata.json
+  validation_report_txt: results/step6/step6_validation_report.txt
+  manipulation_check_txt: reports/step6/manipulation_check.txt
+
+  audio_manifest_columns:
+    - participant_id
+    - partition
+    - condition
+    - distortion
+    - strength
+    - original_full_path
+    - synthetic_full_path
+    - target_snr_db
+    - snr_alpha
+    - snr_region_sec
+    - noise_id
+    - noise_source
+    - noise_offset
+    - noise_seed
+    - noise_source_path
+    - noise_source_sha256
+    - noise_human_approved
+    - target_t60_sec
+    - measured_t60_sec
+    - rir_id
+    - rir_direct_path_samples
+    - original_num_samples
+    - synthetic_num_samples
+    - sample_rate_hz
+    - peak_before_guard
+    - clip_guard_scale
+    - generation_fingerprint
+    - status
+
+  segment_manifest_columns:
+    - participant_id
+    - partition
+    - condition
+    - distortion
+    - strength
+    - stream
+    - segment_id
+    - start_sec
+    - end_sec
+    - duration_sec
+    - start_sample
+    - end_sample
+    - n_samples
+    - source_full_path
+    - output_chunk_path
+    - status
+
+  qc_columns:
+    - participant_id
+    - partition
+    - condition
+    - distortion
+    - strength
+    - target_snr_db
+    - target_t60_sec
+    - measured_t60_sec
+    - wada_snr_db
+    - srmr
+    - wada_snr_db_original
+    - srmr_original
+    - delta_wada_snr_db
+    - delta_srmr
+    - wada_at_ceiling_original
+    - status

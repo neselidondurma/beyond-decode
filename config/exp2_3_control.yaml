@@ -1,0 +1,185 @@
+layers:
+  exp2_layers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+                18, 19, 20, 21, 22, 23, 24]
+
+  exp3a_layers: [12]
+
+  steering_layer_k: [9]
+
+  readout_layer: 12
+
+reference_condition: ORIGINAL
+
+active_conditions:
+  ORIGINAL:
+    active: true
+    concept: none
+    distortion: none
+    strength: none
+    target_snr_db: null
+    target_t60_sec: null
+    label: "Original"
+
+  SNR_WHITE_20DB:
+    active: true
+    concept: snr
+    distortion: snr_additive
+    strength: 20db
+    target_snr_db: 20.0
+    target_t60_sec: null
+    label: "SNR 20 dB (white)"
+  SNR_WHITE_15DB:
+    active: false
+    concept: snr
+    distortion: snr_additive
+    strength: 15db
+    target_snr_db: 15.0
+    target_t60_sec: null
+    label: "SNR 15 dB (white)"
+  SNR_WHITE_10DB:
+    active: true
+    concept: snr
+    distortion: snr_additive
+    strength: 10db
+    target_snr_db: 10.0
+    target_t60_sec: null
+    label: "SNR 10 dB (white)"
+  SNR_WHITE_5DB:
+    active: true
+    concept: snr
+    distortion: snr_additive
+    strength: 5db
+    target_snr_db: 5.0
+    target_t60_sec: null
+    label: "SNR 5 dB (white)"
+  SNR_WHITE_0DB:
+    active: true
+    concept: snr
+    distortion: snr_additive
+    strength: 0db
+    target_snr_db: 0.0
+    target_t60_sec: null
+    label: "SNR 0 dB (white)"
+  SNR_WHITE_M5DB:
+    active: false
+    concept: snr
+    distortion: snr_additive
+    strength: m5db
+    target_snr_db: -5.0
+    target_t60_sec: null
+    label: "SNR -5 dB (white)"
+
+  SNR_REAL_20DB:
+    active: true
+    concept: snr
+    distortion: snr_real_noise
+    strength: 20db
+    target_snr_db: 20.0
+    target_t60_sec: null
+    label: "SNR 20 dB (real)"
+  SNR_REAL_15DB:
+    active: false
+    concept: snr
+    distortion: snr_real_noise
+    strength: 15db
+    target_snr_db: 15.0
+    target_t60_sec: null
+    label: "SNR 15 dB (real)"
+  SNR_REAL_10DB:
+    active: true
+    concept: snr
+    distortion: snr_real_noise
+    strength: 10db
+    target_snr_db: 10.0
+    target_t60_sec: null
+    label: "SNR 10 dB (real)"
+  SNR_REAL_5DB:
+    active: true
+    concept: snr
+    distortion: snr_real_noise
+    strength: 5db
+    target_snr_db: 5.0
+    target_t60_sec: null
+    label: "SNR 5 dB (real)"
+  SNR_REAL_0DB:
+    active: true
+    concept: snr
+    distortion: snr_real_noise
+    strength: 0db
+    target_snr_db: 0.0
+    target_t60_sec: null
+    label: "SNR 0 dB (real)"
+  SNR_REAL_M5DB:
+    active: false
+    concept: snr
+    distortion: snr_real_noise
+    strength: m5db
+    target_snr_db: -5.0
+    target_t60_sec: null
+    label: "SNR -5 dB (real)"
+
+  REVERB_SIM_T60_0P3:
+    active: true
+    concept: reverberation
+    distortion: reverb
+    strength: t60_0p3
+    target_snr_db: null
+    target_t60_sec: 0.3
+    label: "T60 0.3 s (sim)"
+  REVERB_SIM_T60_0P5:
+    active: true
+    concept: reverberation
+    distortion: reverb
+    strength: t60_0p5
+    target_snr_db: null
+    target_t60_sec: 0.5
+    label: "T60 0.5 s (sim)"
+  REVERB_SIM_T60_0P7:
+    active: true
+    concept: reverberation
+    distortion: reverb
+    strength: t60_0p7
+    target_snr_db: null
+    target_t60_sec: 0.7
+    label: "T60 0.7 s (sim)"
+  REVERB_SIM_T60_0P9:
+    active: true
+    concept: reverberation
+    distortion: reverb
+    strength: t60_0p9
+    target_snr_db: null
+    target_t60_sec: 0.9
+    label: "T60 0.9 s (sim)"
+
+  REVERB_REAL_T60_0P3:
+    active: true
+    concept: reverberation
+    distortion: reverb_real_rir
+    strength: t60_0p3
+    target_snr_db: null
+    target_t60_sec: 0.3
+    label: "T60 0.3 s (real)"
+  REVERB_REAL_T60_0P5:
+    active: true
+    concept: reverberation
+    distortion: reverb_real_rir
+    strength: t60_0p5
+    target_snr_db: null
+    target_t60_sec: 0.5
+    label: "T60 0.5 s (real)"
+  REVERB_REAL_T60_0P7:
+    active: true
+    concept: reverberation
+    distortion: reverb_real_rir
+    strength: t60_0p7
+    target_snr_db: null
+    target_t60_sec: 0.7
+    label: "T60 0.7 s (real)"
+  REVERB_REAL_T60_0P9:
+    active: true
+    concept: reverberation
+    distortion: reverb_real_rir
+    strength: t60_0p9
+    target_snr_db: null
+    target_t60_sec: 0.9
+    label: "T60 0.9 s (real)"

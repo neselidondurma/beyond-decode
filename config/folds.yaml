@@ -1,0 +1,61 @@
+input:
+  qc_config: config/qc_values.yaml
+  dev_partition: DEV
+  held_out_partition: FINAL_TEST
+  require_failure_status: ok
+
+outer_folds:
+  n_splits: 5
+  random_seed: 20260905
+
+  hard_stratification:
+    - diagnosis
+
+  soft_balance:
+    - column: wada_snr_db
+      as: WADA_SNR
+      weight: 1.0
+    - column: srmr
+      as: SRMR
+      weight: 0.5
+
+  allowed_columns:
+    - participant_id
+    - diagnosis
+    - wada_snr_db
+    - srmr
+
+balance:
+  n_candidates: 2000
+  report_candidate_quantiles: [0.0, 0.5, 1.0]
+
+validation:
+  expect_n_dev: 166
+  expect_n_folds: 5
+  fail_on_final_test_leak: true
+
+outputs:
+  step2_dir: results/step2
+  folds_csv: results/step2/folds_fixed.csv
+  fold_balance_csv: results/step2/fold_balance.csv
+  run_metadata_json: results/step2/step2_run_metadata.json
+  validation_report_txt: results/step2/step2_validation_report.txt
+  reports_dir: reports/step2
+  balance_table_txt: reports/step2/fold_balance_table.txt
+  balance_table_tex: reports/step2/fold_balance_table.tex
+
+  folds_columns:
+    - participant_id
+    - partition
+    - outer_fold
+    - diagnosis
+    - WADA_SNR
+    - SRMR
+
+balance_table:
+  caption: >-
+    Balance of the five frozen DEV-166 outer folds. Counts and acoustic QC
+    statistics are over each fold's OUTER\_TEST set; the DEV row is the
+    whole development cohort. Diagnosis is stratified exactly; WADA-SNR and
+    SRMR were the predefined soft balancing variables.
+  label: tab:step2_folds

@@ -1,0 +1,650 @@
+input:
+  exp_control_config: config/exp2_3_control.yaml
+  folds_csv: results/step2/folds_fixed.csv
+  forbidden_cohort_files:
+    - results/step1/cohort.csv
+    - results/step1/cohort_final_test.csv
+  segment_index_csv: results/hubert/step4/step4_segment_index.csv
+  feature_manifest_csv: results/hubert/step4/hubert_feature_manifest.csv
+  features_config: config/step4_features.yaml
+  model_index_csv: results/hubert/step5/step5_model_index.csv
+  probing_config: config/step5_probing.yaml
+  best_layer_csv: results/hubert/step5/probe_best_layer.csv
+  synthetic_config: config/step6_synthetic.yaml
+  synthetic_segment_manifest_csv: results/step6/synthetic_segment_manifest.csv
+  exp2_subject_effects_csv: results/hubert/step7/exp2_subject_effects.csv
+  exp3a_subject_geometry_csv: results/hubert/step8/exp3a_subject_geometry.csv
+  exp3a_required: false
+  cv_config: config/5foldncv.yaml
+  plotting_config: config/plotting/plotting.yaml
+
+partition:
+  use: DEV
+  expected_n: 166
+  forbidden: FINAL_TEST
+  forbidden_expected_n: 71
+  final_test_is_locked: true
+target:
+  name: diagnosis
+  column: diagnosis
+  positive_class: AD
+  negative_class: CN
+  positive_label_value: 1
+  negative_label_value: 0
+  class_display_names:
+    AD: AD
+    CN: HC
+
+readout:
+  source: step5_model_index
+  model_condition: real
+  path_column: model_path
+  expect_pipeline: [StandardScaler, LogisticRegression]
+  locate_steps_by: class
+  scaler_class: StandardScaler
+  classifier_class: LogisticRegression
+  pipeline_description: "StandardScaler -> LogisticRegression"
+  verify_sha256: true
+  refit_forbidden: true
+  assert_no_fit_call_in_step9_sources: true
+  assert_scaler_affine: true
+  assert_scale_strictly_positive: true
+  coordinate_system: raw_pooled_feature_space
+  apply_as: full_pipeline_predict
+  orientation:
+    verify_against_classes_attribute: true
+    ad_label_value: 1
+    record_column: ad_orientation_sign
+    fail_if_not_binary: true
+streams: [FULL, PAT, SIL]
+analyse_streams_separately: true
+share_direction_across_streams: false
+
+steering:
+  layer_k: 11
+  readout_layer: 12
+  layer_id_pattern: "layer_{index:02d}"
+  hidden_dim: 1024
+  n_hidden_states: 25
+
+  assert_layer_k_lt_readout_layer: true
+  assert_at_least_one_block_between: true
+  n_blocks_traversed: 3
+  readout_layer_is_prespecified: true
+  compare_against_step5_best_layer: report_only
+  assert_readout_layer_lt_n_transformer_layers: true
+  site:
+    hook_target: "model.encoder.layers[{k}] output"
+    replay_slice: "model.encoder.layers[{k}:{readout_layer}]"
+    relative_to_layer_norm: before_block_12_pre_attention_layernorm
+    encoder_class_expected: HubertEncoderStableLayerNorm
+    record_do_stable_layer_norm: true
+    final_layer_norm_applied: false
+    description: >-
+      delta is added to hidden_states[11], the residual stream after block 11.
+      The perturbed states are then passed through model.encoder.layers[11]
+      (0-indexed; the 12th block) to obtain the steered hidden_states[12].
+
+  apply_to:
+    time_steps: all_valid_frames
+    per_frame_constant: true
+    padded_time_steps: never
+    attention_mask: none
+    no_padding_reason: >-
+      Step 4 runs batch_size 1 with assert_no_padding, so a window is passed to
+      HuBERT at its true length and no padded time step exists to protect. Step
+      9 reuses that path unchanged; 9c ASSERTS the absence of padding per window
+      rather than masking something that cannot occur (section 13, section I).
+    windowing_from: config/step4_features.yaml
+    pooling_from: config/step4_features.yaml
+    pooling_description: >-
+      frame-weighted global mean over every valid frame of every window/chunk,
+      accumulated in float64 -- src/step4_pooling.py, unchanged.
+
+  alphas: [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]
+  alpha_zero: 0.0
+  primary_realistic_alpha: 1.0
+  alpha_grid_locked: true
+  alpha_interpretation_bands:
+    within_protocol_scale: [-1.0, 1.0]
+    beyond_protocol_scale: [-2.0, 2.0]
+  scale:
+    estimator: median_abs_projection
+    formula: "s_k = median_i |d_{i,k,C} . u_{k,C}|"
+    estimated_on: outer_train
+    per: [stream, outer_fold, condition]
+    locked_before_outcomes: true
+    assert_strictly_positive: true
+    min_scale: 1.0e-08
+    also_report_leave_one_out: true
+direction:
+  source: exp2_causal_displacement
+  layer: 11
+  displacement_space: raw_pooled_feature_space
+  formula: "d_{i,k,C} = h_{i,k}^{do(C)} - h_{i,k}^{ORIGINAL}"
+  reference_condition: ORIGINAL
+  conditions: [SNR_WHITE_10DB, SNR_WHITE_0DB, REVERB_SIM_T60_0P3, REVERB_SIM_T60_0P7]
+  condition_family_is: [condition]
+  orientation: "C = 0 -> C = 1, i.e. ORIGINAL -> do(C): adding the degradation"
+  orientation_sign: 1
+  assert_orientation_programmatically: true
+  estimator: mean
+  estimator_locked_before_outcomes: true
+  estimator_alternatives_not_used: [trimmed_mean, geometric_median]
+  normalize: l2
+  estimated_on: outer_train
+  per: [stream, outer_fold, condition]
+  assert_outer_test_never_used: true
+  assert_unit_norm: true
+  unit_norm_atol: 1.0e-06
+  require_paired: true
+  assert_pair_exists_for_every_subject: true
+  acceptable_feature_status: [ok, ok_subframe_excluded]
+  assert_matching_feature_status: true
+  assert_matching_pooled_segment_counts: true
+  segment_count_columns: [n_pooled_segments, n_subframe_segments, n_source_segments]
+  dtype: float64
+
+  calibration:
+    enabled: true
+    report_per: [stream, outer_fold, condition]
+    quantiles: [0.05, 0.25, 0.5, 0.75, 0.95]
+    statistics:
+      - projection_abs_median
+      - projection_signed_mean
+      - displacement_norm_median
+      - fraction_of_norm_along_u
+      - train_direction_consistency
+    outer_test_projection_reported_separately: true
+realistic_noise_calibration:
+  enabled: true
+  reference_condition: ORIGINAL
+  conditions: [SNR_WHITE_10DB, SNR_WHITE_0DB, REVERB_SIM_T60_0P3, REVERB_SIM_T60_0P7]
+  streams: [FULL, PAT, SIL]
+  assert_matching_sample_count: true
+  percentiles: [0.05, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99]
+  percentiles_per: [stream, outer_fold, condition, layer]
+  estimated_on: outer_train
+  layers: all_hidden_states
+  sharding:
+    unit: participant_id
+    striped: true
+  outputs:
+    shard_dir: results/hubert/step9/realistic_noise_calibration/shards
+    subject_csv: results/hubert/step9/step9_realistic_noise_calibration_subject.csv
+    percentile_csv: results/hubert/step9/step9_realistic_noise_percentiles.csv
+    run_metadata_json: results/hubert/step9/step9_realistic_noise_run_metadata.json
+
+controls:
+  controls_on: true
+
+  random_direction:
+    enabled: true
+    role: primary_control
+    n_draws: 10
+    seed: 9121
+    distribution: gaussian_unit_sphere
+    norm_matched: true
+    per: [stream, outer_fold, condition]
+    per_fold_directions: true
+    alphas: [-1.0, 1.0]
+    statistics: [mean_delta_z, mean_abs_delta_z, mean_delta_p_ad]
+    two_sided: true
+
+  shuffled_nuisance:
+    enabled: true
+    role: secondary_control
+    n_permutations: 10
+    seed: 9122
+    permute: nuisance_label_within_outer_train
+    invariance_check_atol: 1.0e-09
+    within: outer_fold
+    alphas: [-1.0, 1.0]
+    renormalize: l2
+    reuse_scale: true
+    statistics: [mean_delta_z, mean_abs_delta_z]
+    two_sided: true
+
+  random_orthogonal:
+    enabled: true
+    role: direction_specificity_control
+    n_draws: 10
+    seed: 42
+    orthogonality_tol: 1.0e-6
+    alphas: [1.0]
+    per: [stream, outer_fold, condition]
+    reuse_scale: true
+    statistics: [mean_delta_z, mean_abs_delta_z, mean_delta_p_ad]
+    two_sided: true
+
+  zero_steering:
+    enabled: true
+    role: sanity_check
+    alpha: 0.0
+    compare_against: cached_step4_layer12_features
+    atol: 1.0e-04
+    rtol: 1.0e-05
+    fail_on_violation: true
+    description: >-
+      Section 12. The alpha = 0 path is the ordinary frozen forward with an
+      added zero vector, so its pooled layer-12 vector, its logit, its
+      probability and its predicted class must reproduce the cached Step 4
+      feature and the unsteered prediction. A violation means the replay of
+      block 12 does not reproduce the full forward pass, and every steering
+      number downstream would be meaningless -- so the step STOPS.
+    also_assert_replay_identity: true
+    replay_identity_atol: 1.0e-05
+  same_layer_linear_identity:
+    enabled: true
+    role: sanity_check_not_evidence
+    steer_layer: 12
+    alphas: [-1.0, 1.0]
+    expected: "delta z = alpha * s_12 * w_eff . u_12, exactly"
+    atol: 1.0e-05
+    never_report_as_steering_evidence: true
+qc:
+  manipulation_check:
+    enabled: true
+    role: manipulation_check_not_outcome
+    quantities:
+      - projection_on_u_layer_k_before
+      - projection_on_u_layer_k_after
+      - projection_shift_layer_k
+      - projection_on_u_layer_readout_before
+      - projection_on_u_layer_readout_after
+    expected_shift_is_exact: true
+    expected_shift_atol: 1.0e-05
+    nuisance_probe:
+      enabled: false
+      reason: >-
+        Step 5 fits AD probes only; no frozen nuisance probe exists in this
+        pipeline to re-score. Section 18 marks this check optional. If a
+        nuisance probe is added later, set enabled: true and give its index.
+
+  hidden_state_magnitude:
+    enabled: true
+    quantities:
+      - perturbation_norm
+      - hidden_norm_layer_k_mean
+      - relative_perturbation_layer_k
+      - hidden_norm_layer_readout_baseline
+      - hidden_norm_layer_readout_steered
+      - relative_change_layer_readout
+    flag_relative_perturbation_above: 0.25
+    flag_label: large_perturbation
+    interpretation: >-
+      Section 19. A perturbation that is large relative to the activation it is
+      added to may move the representation outside the regime the frozen model
+      ever sees, and a large-alpha effect obtained there is not evidence about
+      realistic nuisance. Flagged rows are reported, never silently dropped.
+
+  frames:
+    assert_frame_count_matches_prediction: true
+    assert_hidden_states_agree_on_time_axis: true
+    subframe_policy: exclude_from_pooling
+    assert_pooled_frame_count_matches_step4: true
+
+outcome:
+  primary: delta_ad_logit
+  primary_formula: "delta z_steer(alpha) = z_AD(alpha) - z_AD(0)"
+  also_report: [delta_ad_probability]
+  secondary: [balanced_accuracy_baseline, balanced_accuracy_after_steering,
+              auc_baseline, auc_after_steering, prediction_flip_rate]
+  secondary_role: secondary
+  prediction_threshold: 0.5
+
+dose_response:
+  enabled: true
+  per_subject_slope:
+    enabled: true
+    fit: ordinary_least_squares
+    x: alpha
+    y: delta_ad_logit
+    include_alpha_zero: true
+    note: >-
+      A per-SUBJECT slope, fitted across that subject's own alpha grid, so the
+      corpus-level test is a one-sample test on 166 independent slopes and the
+      grid points are never treated as independent observations.
+  monotonicity:
+    enabled: true
+    statistic: spearman_rho_over_alpha_grid
+    per: [participant_id, stream, condition]
+  symmetry:
+    enabled: true
+    pairs: [[-0.5, 0.5], [-1.0, 1.0], [-2.0, 2.0]]
+    statistics: [mean_sum_of_paired_deltas, mean_abs_asymmetry]
+    perfect_symmetry_not_required: >-
+      Section 13. Block 12 is nonlinear, so +alpha and -alpha are not required
+      to produce equal and opposite changes. The reported quantity is whether
+      the two signs move the logit in OPPOSITE directions, and by how unequal
+      an amount -- not whether they cancel.
+  sign_flip_test:
+    enabled: true
+    statistic: per_subject_slope
+    n_permutations: 10000
+    seed: 9123
+    two_sided: true
+    share_vector_across_family: true
+    family: [condition]
+    max_statistic_correction: true
+    max_statistic_on: standardized_mean
+    p_value_rule: "(1 + count) / (B + 1)"
+    alpha_level: 0.05
+
+uncertainty:
+  bootstrap:
+    enabled: true
+    n_resamples: 10000
+    cluster_unit: participant_id
+    method: percentile
+    ci_level: 0.95
+    seed: 9124
+  fold_summary:
+    enabled: true
+    std_ddof: 1
+  by_diagnosis:
+    enabled: true
+    role: descriptive
+exploratory_layer_sweep:
+  enabled: true
+  layers: [0, 1,2,3,4,5,6,7,8,9,10,11]
+  role: exploratory
+  never_promoted_to_primary: true
+compute:
+  device: auto
+  torch_dtype: float32
+  amp: false
+  inference_mode: true
+  variant_batch_size: 128
+  weight_fingerprint_method: sha256_of_state_dict_bytes
+
+determinism:
+  seed: 9120
+  torch_deterministic: true
+  cudnn_benchmark: false
+  eval_mode_required: true
+  assert_model_training_false: true
+  assert_no_parameter_requires_grad: true
+  inference_mode: true
+  assert_no_grad_context: true
+  weight_fingerprint:
+    enabled: true
+    method: sha256_of_state_dict_bytes
+    check_after_run: true
+    description: >-
+      The state dict is fingerprinted before the first forward pass and again
+      after the last one; the two must match. This is the positive proof for
+      section B that no HuBERT weight was updated, rather than the absence of
+      an optimizer being taken on trust.
+  record:
+    - seed
+    - hubert_checkpoint
+    - hubert_revision
+    - do_stable_layer_norm
+    - encoder_class
+    - steering_layer
+    - readout_layer
+    - hook_position
+    - steering_relative_to_layer_norm
+    - device
+    - torch_version
+    - transformers_version
+    - numpy_version
+    - sklearn_version
+    - git_commit
+
+sharding:
+  unit: stream_outer_fold
+  expected_units: 15
+  stride: true
+  per_task_outputs_only: true
+backbone: hubert
+
+outputs:
+  step9_dir: results/hubert/step9
+  reports_dir: reports/hubert/step9
+  steering_index_csv: results/hubert/step9/step9_steering_index.csv
+  displacement_index_csv: results/hubert/step9/step9_displacement_index.csv
+  segment_index_csv: results/hubert/step9/step9_segment_index.csv
+  readout_index_csv: results/hubert/step9/step9_readout_index.csv
+  directions_dir: results/hubert/step9/directions
+  directions_pattern: "results/hubert/step9/directions/{stream}__fold{outer_fold}__{condition}__k{k:02d}.npz"
+  directions_summary_csv: results/hubert/step9/step9_directions_summary.csv
+  calibration_csv: results/hubert/step9/exp3b_alpha_calibration.csv
+  shard_dir: results/hubert/step9/shards
+  shard_pooled_pattern: "results/hubert/step9/shards/pooled_{stream}__fold{outer_fold}.npz"
+  shard_qc_pattern: "results/hubert/step9/shards/qc_{stream}__fold{outer_fold}.csv"
+  shard_metadata_pattern: "results/hubert/step9/shards/run_metadata_{stream}__fold{outer_fold}.json"
+  save_pooled_vectors: true
+  pooled_vector_dtype: float32
+  subject_csv: results/hubert/step9/exp3b_subject_steering.csv
+  controls_csv: results/hubert/step9/exp3b_control_steering.csv
+  fold_summary_csv: results/hubert/step9/exp3b_fold_summary.csv
+  summary_csv: results/hubert/step9/exp3b_summary.csv
+  dose_response_csv: results/hubert/step9/exp3b_dose_response.csv
+  symmetry_csv: results/hubert/step9/exp3b_sign_symmetry.csv
+  by_diagnosis_csv: results/hubert/step9/exp3b_summary_by_diagnosis.csv
+  statistical_tests_csv: results/hubert/step9/exp3b_statistical_tests.csv
+  control_comparison_csv: results/hubert/step9/exp3b_observed_vs_controls.csv
+  sanity_checks_csv: results/hubert/step9/exp3b_sanity_checks.csv
+  activation_qc_csv: results/hubert/step9/exp3b_activation_qc.csv
+  alpha_subject_level_csv: results/hubert/step9/e3_alpha_subject_level.csv
+  alpha_group_summary_csv: results/hubert/step9/e3_alpha_group_summary.csv
+  alpha_monotonicity_csv: results/hubert/step9/e3_alpha_monotonicity.csv
+  alpha_reversibility_csv: results/hubert/step9/e3_alpha_reversibility.csv
+  leakage_audit_csv: results/hubert/step9/step9_leakage_audit.csv
+  run_metadata_json: results/hubert/step9/step9_run_metadata.json
+  validation_report_txt: results/hubert/step9/step9_validation_report.txt
+  final_report_txt: reports/hubert/step9/exp3b_report.txt
+  final_report_tex: reports/hubert/step9/exp3b_primary_table.tex
+
+  subject_columns:
+    - participant_id
+    - partition
+    - outer_fold
+    - diagnosis
+    - diagnosis_display
+    - stream
+    - condition
+    - reference_condition
+    - steering_layer
+    - readout_layer
+    - analysis_role
+    - direction_definition
+    - direction_estimated_on
+    - direction_source
+    - direction_draw
+    - steering_scale_s_k
+    - alpha
+    - alpha_band
+    - ad_orientation_sign
+    - model_path
+    - coordinate_system
+    - z_ad_baseline
+    - z_ad_steered
+    - delta_z_ad
+    - p_ad_baseline
+    - p_ad_steered
+    - delta_p_ad
+    - pred_baseline
+    - pred_steered
+    - prediction_flip
+    - perturbation_norm
+    - relative_perturbation_layer_k
+    - hidden_norm_layer_k
+    - hidden_norm_layer_readout_baseline
+    - hidden_norm_layer_readout_steered
+    - projection_on_u_layer_k_before
+    - projection_on_u_layer_k_after
+    - projection_on_u_readout_before
+    - projection_on_u_readout_after
+    - n_pooled_segments
+    - n_processing_windows
+    - total_valid_hubert_frames
+    - zero_steering_ok
+    - qc_flags
+    - status
+
+figures:
+  enabled: true
+  formats: [pdf, png]
+  dpi: 300
+  source_data_suffix: "_source_data.csv"
+  panels_by: stream
+  colors:
+    conditions_key: step6_conditions
+    diagnosis_key: diagnosis_groups
+    reference_key: reference
+    steering_key: step9_steering
+  items:
+    dose_response:
+      enabled: true
+      basename: exp3b_dose_response
+      title: "Experiment 3B: AD logit change against steering strength"
+      x: alpha
+      y: delta_z_ad
+      uncertainty: cluster_bootstrap_ci
+    paired_sign:
+      enabled: true
+      basename: exp3b_paired_positive_negative
+      title: "Experiment 3B: paired +alpha versus -alpha steering"
+    subject_effects:
+      enabled: true
+      basename: exp3b_subject_effect_distribution
+      title: "Experiment 3B: subject-level steering effects at alpha = +1"
+      at_alpha: 1.0
+    observed_vs_random:
+      enabled: true
+      basename: exp3b_observed_vs_random_direction
+      title: "Experiment 3B: nuisance steering against norm-matched random directions"
+    perturbation_magnitude:
+      enabled: true
+      basename: exp3b_perturbation_magnitude
+      title: "Experiment 3B: hidden-state perturbation magnitude against steering strength"
+    layer_profile:
+      enabled: auto
+      basename: exp3b_layer_profile_exploratory
+      title: "Experiment 3B (EXPLORATORY): steering effect by layer"
+      role: exploratory
+
+validation:
+  assert_n_dev: 166
+  assert_every_dev_has_outer_fold: true
+  assert_dev_only: true
+  assert_no_final_test_anywhere: true
+  assert_forbidden_cohort_files_never_read: true
+  forbidden_read_call_markers:
+    - "open("
+    - "read_csv"
+    - "read_parquet"
+    - "np.load"
+    - "joblib.load"
+    - "load_config("
+    - "read_text"
+
+  assert_hubert_frozen: true
+  assert_weight_fingerprint_unchanged: true
+  assert_eval_mode_recorded: true
+  assert_no_fit_call_in_step9_sources: true
+  assert_no_new_classifier: true
+  assert_readout_is_step5_model: true
+  assert_models_frozen_and_hash_matched: true
+
+  assert_steering_layer_upstream_of_readout: true
+  assert_at_least_one_block_traversed: true
+  assert_steering_layer_prespecified: true
+  assert_primary_role_only_for_layer_k: true
+  assert_hook_site_recorded: true
+
+  assert_direction_estimated_on_outer_train_only: true
+  assert_scale_estimated_on_outer_train_only: true
+  assert_direction_unit_norm: true
+  assert_orientation_verified: true
+  assert_outer_test_used_for_evaluation_only: true
+  assert_prediction_from_own_outer_fold: true
+  assert_streams_analysed_separately: true
+  assert_disjoint_models_across_streams: true
+
+  assert_both_signs_evaluated: true
+  assert_alpha_grid_matches_config: true
+  assert_zero_steering_reproduces_baseline: true
+  assert_replay_identity_holds: true
+  assert_no_padding_reached_model: true
+  assert_pooling_matches_step4: true
+  assert_realistic_magnitude_included: true
+  assert_dose_response_complete: true
+  assert_random_direction_control_complete: true
+  assert_shuffled_control_complete_or_declared: true
+  assert_random_orthogonal_control_complete_or_declared: true
+  assert_activation_qc_complete: true
+  assert_same_layer_identity_marked_not_evidence: true
+
+  assert_every_subject_once_per_unit: true
+  assert_bootstrap_is_subject_clustered: true
+  assert_no_p_below_floor: true
+  assert_figures_exist: false
+  assert_source_data_for_every_figure: false
+  assert_no_hardcoded_colors_in_figures_source: true
+  assert_leakage_audit_complete: true
+  color_literal_patterns:
+    - "#[0-9a-fA-F]{6}"
+    - "color=\"(?!\\{)[a-z]+\""
+    - "color='(?!\\{)[a-z]+'"
+  required_artefacts:
+    - subject_csv
+    - controls_csv
+    - fold_summary_csv
+    - summary_csv
+    - dose_response_csv
+    - symmetry_csv
+    - statistical_tests_csv
+    - control_comparison_csv
+    - sanity_checks_csv
+    - activation_qc_csv
+    - directions_summary_csv
+    - calibration_csv
+    - run_metadata_json
+
+report:
+  sections: [A, B, C, D, E, F, G, H, I, J, K, L, M]
+  hubert_checkpoint: facebook/hubert-large-ls960-ft
+  hubert_frozen: true
+  pooling_description: >-
+    global frame-weighted temporal mean over every valid HuBERT frame of the
+    stream (Step 4, config/step4_features.yaml), unchanged for the steered
+    forward pass.
+  scale_calibration_statement: >-
+    alpha = 1 corresponds to the protocol-defined in-sample scale s_k. The
+    leave-one-out estimates quantify the degree to which that scale exceeds a
+    typical out-of-sample displacement, and are reported beside the out-of-fold
+    projection median they can be checked against. Experiment 3B does not claim
+    that alpha = 1 IS a typical intervention.
+  interpretation_ladder:
+    - "1. Experiment 1: the nuisance is decodable from the frozen representation."
+    - "2. Experiment 2: manipulating the nuisance at the INPUT changes the frozen AD classifier's prediction."
+    - "3. Experiment 3A: the nuisance-induced representational movement lies along the direction the AD readout uses."
+    - "4. Experiment 3B: moving ALONG that direction INSIDE the frozen network is itself sufficient to change the AD prediction."
+  verbatim_caveats:
+    causality: >-
+      Activation steering demonstrates a causal intervention on the model's
+      internal representation. It does not establish a biological or clinical
+      causal mechanism of Alzheimer's disease, and must not be described as
+      one.
+    same_layer_identity: >-
+      Steering at layer 12 into the layer-12 logistic regression changes the
+      logit by alpha * s * w_eff . u by construction. It appears in this report
+      only as a sanity check on the coordinate system and is not evidence of
+      steering.
+    magnitude: >-
+      alpha is expressed in units of s_k, the protocol-defined IN-SAMPLE scale,
+      so |alpha| = 2 is twice that scale. Because u is fitted on the same
+      outer-train subjects the projections are taken over, s_k is biased upward
+      relative to a typical out-of-sample displacement; the leave-one-out
+      estimate s_k_leave_one_out_train quantifies that gap, and section E
+      reports it beside the out-of-fold projection median. Effects seen only at
+      |alpha| = 2 are reported, but the primary interpretation rests on
+      |alpha| <= 1.
+    not_supported: >-
+      Nothing here shows that the nuisance direction is the only AD-relevant
+      mechanism, nor that the effect generalises to the n=71 FINAL_TEST cohort,
+      which has not been evaluated.

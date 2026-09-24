@@ -1,0 +1,368 @@
+input:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  pat_config: config/pat_streams.yaml
+  sil_config: config/sil_streams.yaml
+
+  qc_table_csv: results/qc/full_recording_qc.csv
+  cohort_csv: results/step1/cohort.csv
+
+  pat_manifest_csv: results/step3/pat_chunks_manifest.csv
+  pat_summary_csv: results/step3/pat_participant_summary.csv
+
+  sil_manifest_csv: results/step3/sil_chunks_manifest.csv
+  sil_summary_csv: results/step3/sil_participant_summary.csv
+
+  folds_are_never_read: true
+
+partitions:
+  DEV:
+    split: train
+    expected_n: 166
+  FINAL_TEST:
+    split: test
+    expected_n: 71
+
+model:
+  key: hubert_large_ft
+  hf_id: facebook/hubert-large-ls960-ft
+  model_class: HubertModel
+  processor_class: Wav2Vec2FeatureExtractor
+  token_path: data/hugging_face_token.txt
+
+  n_transformer_layers: 24
+  hidden_dim: 1024
+
+  expect_n_hidden_states: 25
+
+  freeze: true
+  eval_mode: true
+
+  device: auto
+
+  determinism:
+    seed: 42
+    cudnn_deterministic: true
+    cudnn_benchmark: false
+    use_deterministic_algorithms: true
+    cublas_workspace_config: ":4096:8"
+
+audio:
+  target_sample_rate_hz: 16000
+  assert_sample_rate: true
+  resample: false
+
+  normalize_input: true
+  normalization_scope: per_computational_window
+
+  batch_size: 1
+  batch_padding: not_applicable
+
+windowing:
+  chunk_seconds: 20.0
+  overlap_seconds: 0.0
+
+  stop_if_overlap_nonzero: true
+
+  assert_no_padding: true
+
+pooling:
+  method: frame_weighted_global_mean
+  accumulate_in: float64
+  pool_across_layers: false
+  pool_across_streams: false
+  pool_across_conditions: false
+
+  method_names:
+    FULL: global_temporal_frame_mean
+    PAT: global_frame_weighted_mean
+    SIL: global_frame_weighted_mean
+
+  unit_test_required: true
+  unit_test_tolerance: 1.0e-5
+
+streams:
+  FULL:
+    enabled: true
+    source: full_recording
+    n_source_segments: 1
+  PAT:
+    enabled: true
+    source: pat_manifest
+  SIL:
+    enabled: true
+    source: sil_manifest
+    manifest_csv: results/step3/sil_chunks_manifest.csv
+
+conditions:
+  ORIGINAL:
+    enabled: true
+    distortion: none
+    strength: none
+    path_rewrite: null
+
+  SNR_WHITE_20DB:
+    enabled: true
+    distortion: snr_additive
+    strength: 20db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/20db/"
+  SNR_WHITE_15DB:
+    enabled: false
+    distortion: snr_additive
+    strength: 15db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/15db/"
+  SNR_WHITE_10DB:
+    enabled: true
+    distortion: snr_additive
+    strength: 10db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/10db/"
+  SNR_WHITE_5DB:
+    enabled: true
+    distortion: snr_additive
+    strength: 5db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/5db/"
+  SNR_WHITE_0DB:
+    enabled: true
+    distortion: snr_additive
+    strength: 0db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/0db/"
+  SNR_WHITE_M5DB:
+    enabled: false
+    distortion: snr_additive
+    strength: m5db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_additive/m5db/"
+
+  SNR_REAL_20DB:
+    enabled: true
+    distortion: snr_real_noise
+    strength: 20db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/20db/"
+  SNR_REAL_15DB:
+    enabled: false
+    distortion: snr_real_noise
+    strength: 15db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/15db/"
+  SNR_REAL_10DB:
+    enabled: true
+    distortion: snr_real_noise
+    strength: 10db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/10db/"
+  SNR_REAL_5DB:
+    enabled: true
+    distortion: snr_real_noise
+    strength: 5db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/5db/"
+  SNR_REAL_0DB:
+    enabled: true
+    distortion: snr_real_noise
+    strength: 0db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/0db/"
+  SNR_REAL_M5DB:
+    enabled: false
+    distortion: snr_real_noise
+    strength: m5db
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/snr_real_noise/m5db/"
+
+  REVERB_SIM_T60_0P3:
+    enabled: true
+    distortion: reverb
+    strength: t60_0p3
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb/t60_0p3/"
+  REVERB_SIM_T60_0P5:
+    enabled: true
+    distortion: reverb
+    strength: t60_0p5
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb/t60_0p5/"
+  REVERB_SIM_T60_0P7:
+    enabled: true
+    distortion: reverb
+    strength: t60_0p7
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb/t60_0p7/"
+  REVERB_SIM_T60_0P9:
+    enabled: true
+    distortion: reverb
+    strength: t60_0p9
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb/t60_0p9/"
+
+  REVERB_REAL_T60_0P3:
+    enabled: true
+    distortion: reverb_real_rir
+    strength: t60_0p3
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb_real_rir/t60_0p3/"
+  REVERB_REAL_T60_0P5:
+    enabled: true
+    distortion: reverb_real_rir
+    strength: t60_0p5
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb_real_rir/t60_0p5/"
+  REVERB_REAL_T60_0P7:
+    enabled: true
+    distortion: reverb_real_rir
+    strength: t60_0p7
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb_real_rir/t60_0p7/"
+  REVERB_REAL_T60_0P9:
+    enabled: true
+    distortion: reverb_real_rir
+    strength: t60_0p9
+    path_rewrite:
+      from: "data/Adresso/{split}_split/"
+      to: "data/Adresso/{split}_split/synthetic/reverb_real_rir/t60_0p9/"
+
+dataset_id_pattern: "{condition}_{stream}"
+
+condition_specific_processing: forbidden
+
+degenerate:
+  hubert_receptive_field_samples: 400
+  subframe_chunk_policy: exclude_from_pooling
+  subframe_status_label: below_hubert_receptive_field
+  participant_status_with_subframe: ok_subframe_excluded
+
+  on_chunk_failure: mark_participant_incomplete
+  incomplete_status_label: INCOMPLETE
+
+  zero_chunk_status_label: NO_VALID_CHUNKS
+  zero_chunk_fallback: none
+
+short_audio_audit:
+  thresholds_sec: [2.0, 5.0, 10.0]
+  report_over_chunk_seconds: true
+  report_quantiles: [0.0, 0.25, 0.5, 0.75, 1.0]
+  by_condition: true
+
+outputs:
+  step4_dir: results/hubert/step4
+
+  feature_root: features
+  feature_path_pattern: "{feature_root}/{model_key}/{partition}/{distortion_dir}/{stream}/{participant_id}.npz"
+  original_dir_name: original
+
+  segment_index_csv: results/hubert/step4/step4_segment_index.csv
+  extraction_index_csv: results/hubert/step4/step4_extraction_index.csv
+
+  shard_dir: results/hubert/step4/manifests
+  shard_manifest_pattern: results/hubert/step4/manifests/features_shard{shard}.csv
+  shard_audit_pattern: results/hubert/step4/manifests/chunk_audit_shard{shard}.csv
+  shard_metadata_pattern: results/hubert/step4/manifests/run_metadata_shard{shard}.json
+
+  feature_manifest_csv: results/hubert/step4/hubert_feature_manifest.csv
+  chunk_audit_csv: results/hubert/step4/hubert_chunk_audit.csv
+  failures_csv: results/hubert/step4/step4_failures.csv
+  short_audio_audit_csv: results/hubert/step4/step4_short_audio_audit.csv
+
+  run_metadata_json: results/hubert/step4/step4_run_metadata.json
+  validation_report_txt: results/hubert/step4/step4_validation_report.txt
+
+  reports_dir: reports/hubert/step4
+
+  manifest_columns:
+    - participant_id
+    - partition
+    - dataset_id
+    - condition
+    - distortion
+    - strength
+    - stream
+    - feature_path
+    - n_source_segments
+    - n_pooled_segments
+    - n_subframe_segments
+    - audio_duration_sec
+    - pooled_duration_sec
+    - total_valid_hubert_frames
+    - n_processing_windows
+    - n_layers
+    - hidden_dim
+    - pooling_method
+    - chunk_seconds
+    - overlap_seconds
+    - sample_rate_hz
+    - model_id
+    - device
+    - status
+
+  chunk_audit_columns:
+    - participant_id
+    - partition
+    - dataset_id
+    - stream
+    - segment_id
+    - wav_path
+    - duration_sec
+    - n_samples
+    - n_processing_windows
+    - n_valid_hubert_frames
+    - status
+
+npz:
+  primary_array: embeddings
+  layer_id_pattern: "layer_{index:02d}"
+  layer_00_desc: "pre-transformer representation (feature projection output)"
+  layer_k_desc: "output of transformer block k"
+  compress: true
+
+resume:
+  policy: recompute_all
+  must_match:
+    - model_id
+    - n_layers
+    - hidden_dim
+    - chunk_seconds
+    - overlap_seconds
+    - sample_rate
+    - pooling_method
+    - pooling_version
+    - normalize_input
+  on_mismatch: recompute
+
+pooling_version: 1
+
+validation:
+  assert_layer_count: 25
+  assert_feature_shape: [25, 1024]
+  assert_all_finite: true
+  assert_frames_positive: true
+  assert_frames_match_audit: true
+  assert_no_padding: true
+  assert_partition_isolation: true
+  assert_manifest_matches_disk: true
+  assert_pooling_unit_test: true
+  assert_cross_condition_segment_alignment: true
+  assert_dataset_completeness: true

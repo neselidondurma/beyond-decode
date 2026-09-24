@@ -1,0 +1,403 @@
+input:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  features_config: config/step4_features.yaml
+
+  folds_csv: results/step2/folds_fixed.csv
+
+  feature_manifest_csv: results/hubert/step4/hubert_feature_manifest.csv
+
+  models_config: config/models/regression_models.yaml
+  cv_config: config/5foldncv.yaml
+
+partition:
+  use: DEV
+  expected_n: 166
+  forbidden: FINAL_TEST
+  forbidden_expected_n: 71
+
+target:
+  name: lufs
+  enabled: true
+  task: regression
+  column: lufs
+  label_source: results/qc/qc_dev.csv
+  description: "LUFS"
+
+streams: [FULL, PAT, SIL]
+
+features:
+  condition: ORIGINAL
+  assert_one_row_per_participant_stream: true
+  assert_condition_column_present: true
+  record_condition_in_index: true
+  assert_feature_path_contains: "/original/"
+layers:
+  n_layers: 25
+  id_pattern: "layer_{index:02d}"
+  layer_00_desc: "pre-transformer representation (feature projection output)"
+  layer_k_desc: "output of transformer block k"
+  hidden_dim: 1024
+
+cv:
+  n_outer_expected: 5
+  inner:
+    from_cv_config: n_inner
+    seed_from_cv_config: seed
+    stratify_by: diagnosis
+    builder: src/cv_folds.py::stratified_folds
+
+  engine: src/cross_validation/ncv_classification.py::run_nested_cv_classification
+  pipeline: "StandardScaler -> Ridge"
+  no_projection: true
+
+  assert_outer_test_disjoint_from_outer_train: true
+  assert_inner_folds_within_outer_train: true
+  assert_no_final_test_rows: true
+
+model:
+  from_models_config: regression
+  expect_class: Ridge
+  report_hyperparameter: alpha
+
+metrics:
+  from_cv_config: classification
+  primary_from_cv_config: primary_metric
+  summary_std_ddof: 1
+
+shuffled_control:
+  enabled: false
+  seed_from_cv_config: shuffle_seed
+  chance_bound_from_cv_config: shuffled_chance_bound
+
+sharding:
+  unit: stream_layer
+  n_units_expected: 75
+  stride: true
+  per_task_outputs_only: true
+
+outputs:
+  step5_dir: results/hubert/step5/lufs
+
+  probe_index_csv: results/hubert/step5/lufs/step5_probe_index.csv
+  feature_audit_csv: results/hubert/step5/lufs/step5_feature_audit.csv
+
+  shard_dir: results/hubert/step5/lufs/shards
+  shard_folds_pattern: results/hubert/step5/lufs/shards/probe_folds_shard{shard}.csv
+  shard_predictions_pattern: results/hubert/step5/lufs/shards/probe_predictions_shard{shard}.csv
+  shard_models_pattern: results/hubert/step5/lufs/shards/probe_models_shard{shard}.csv
+  shard_metadata_pattern: results/hubert/step5/lufs/shards/run_metadata_shard{shard}.json
+
+  folds_csv: results/hubert/step5/lufs/probe_results_folds.csv
+  summary_csv: results/hubert/step5/lufs/probe_results_summary.csv
+  predictions_csv: results/hubert/step5/lufs/probe_predictions.csv
+
+  folds_wide_csv: results/hubert/step5/lufs/probe_results_folds_wide.csv
+  summary_wide_csv: results/hubert/step5/lufs/probe_results_summary_wide.csv
+  best_layer_csv: results/hubert/step5/lufs/probe_best_layer.csv
+  model_index_csv: results/hubert/step5/lufs/step5_model_index.csv
+
+  run_metadata_json: results/hubert/step5/lufs/step5_run_metadata.json
+  validation_report_txt: results/hubert/step5/lufs/step5_validation_report.txt
+
+  reports_dir: reports/hubert/step5
+  summary_table_txt: reports/hubert/step5/exp1_layerwise_table_lufs.txt
+  summary_table_tex: reports/hubert/step5/exp1_layerwise_table_lufs.tex
+  figure_pdf: reports/hubert/step5/exp1_layerwise_probing_lufs.pdf
+
+  fold_columns:
+    - stream
+    - layer
+    - layer_id
+    - outer_fold
+    - condition
+    - selected_hyperparameter
+    - selected_params
+    - n_train
+    - n_test
+    - metric
+    - value
+
+  summary_columns:
+    - stream
+    - layer
+    - layer_id
+    - condition
+    - metric
+    - mean
+    - std
+    - n_folds
+    - fold_values
+
+  prediction_columns:
+    - participant_id
+    - partition
+    - stream
+    - layer
+    - layer_id
+    - outer_fold
+    - condition
+    - y_true
+    - y_pred
+
+models:
+  save: true
+  format: joblib
+  dir: results/hubert/step5/lufs/models
+  path_pattern: "{models_dir}/{condition}/{stream}/{layer_id}/outer_fold_{outer_fold}.joblib"
+  save_conditions: [real]
+  compress: 3
+  sidecar_json: true
+  index_csv: results/hubert/step5/lufs/step5_model_index.csv
+  expect_n_models: 375
+
+validation:
+  assert_n_dev: 166
+  assert_every_dev_has_outer_fold: true
+  assert_feature_exists_for_every_participant: true
+  assert_feature_shape: [25, 1024]
+  assert_all_finite: true
+  assert_no_participant_silently_dropped: true
+  assert_n_probes: 75
+  assert_outer_folds_per_probe: 5
+  assert_predictions_cover_every_participant_once: true
+  assert_hyperparameters_from_models_config: true
+  assert_metrics_from_cv_config: true
+  assert_models_saved: true
+  assert_no_final_test_anywhere: true
+
+permutation:
+  enabled: false
+
+  n_permutations: 200
+  n_permutations_paper: 1000
+
+  seed_from_cv_config: permutation_seed
+
+  statistic:
+    metric_from_cv_config: primary_metric
+    aggregate: mean_over_outer_folds
+    n_folds_expected: 5
+    tail: greater
+    observed_from: results/hubert/step5/lufs/probe_results_summary.csv
+    observed_condition: real
+
+  group_column: participant_id
+  assert_one_outer_fold_per_group: true
+  assert_label_distribution_preserved: true
+
+  concepts:
+    diagnosis:
+      enabled: true
+      description: "AD vs HC -- Experiment 1's target. Between-subject."
+      label_source: probe_index
+      label_column: y
+      task: classification
+      scheme: between_subject
+      conditions: [ORIGINAL]
+      positive_class: AD
+      negative_class: CN
+      n_classes: 2
+      role: target
+
+    snr_severe_vs_original:
+      enabled: false
+      description: "0 dB additive noise vs clean. Within-subject, needs Step 6."
+      requires_step4_conditions: [ORIGINAL, SNR_WHITE_0DB]
+      label_source: feature_index_condition
+      label_column: condition
+      task: classification
+      scheme: within_subject
+      conditions: [ORIGINAL, SNR_WHITE_0DB]
+      positive_class: SNR_WHITE_0DB
+      negative_class: ORIGINAL
+      n_classes: 2
+      role: nuisance
+
+    snr_moderate_vs_original:
+      enabled: false
+      description: "10 dB additive noise vs clean. Within-subject, needs Step 6."
+      requires_step4_conditions: [ORIGINAL, SNR_WHITE_10DB]
+      label_source: feature_index_condition
+      label_column: condition
+      task: classification
+      scheme: within_subject
+      conditions: [ORIGINAL, SNR_WHITE_10DB]
+      positive_class: SNR_WHITE_10DB
+      negative_class: ORIGINAL
+      n_classes: 2
+      role: nuisance
+
+    reverb_severe_vs_original:
+      enabled: false
+      description: "T60 = 0.7 s vs anechoic. Within-subject, needs Step 6."
+      requires_step4_conditions: [ORIGINAL, REVERB_SIM_T60_0P7]
+      label_source: feature_index_condition
+      label_column: condition
+      task: classification
+      scheme: within_subject
+      conditions: [ORIGINAL, REVERB_SIM_T60_0P7]
+      positive_class: REVERB_SIM_T60_0P7
+      negative_class: ORIGINAL
+      n_classes: 2
+      role: nuisance
+
+    reverb_moderate_vs_original:
+      enabled: false
+      description: "T60 = 0.3 s vs anechoic. Within-subject, needs Step 6."
+      requires_step4_conditions: [ORIGINAL, REVERB_SIM_T60_0P3]
+      label_source: feature_index_condition
+      label_column: condition
+      task: classification
+      scheme: within_subject
+      conditions: [ORIGINAL, REVERB_SIM_T60_0P3]
+      positive_class: REVERB_SIM_T60_0P3
+      negative_class: ORIGINAL
+      n_classes: 2
+      role: nuisance
+
+  engine: src/cross_validation/ncv_classification.py::run_nested_cv_classification
+  refit_full_procedure_per_permutation: true
+  reuse_fitted_models_across_permutations: false
+  save_permuted_models: false
+
+  correction:
+    method: max_statistic
+    family: [concept, stream]
+    over: layer
+    alpha: 0.05
+    also_report_bonferroni: true
+
+  reporting:
+    report_significant_set: true
+    peak_layer_from: statistic
+    peak_layer_within: significant_set
+    fold_peak_agreement: true
+    fold_peak_agreement_is_a_test: false
+
+  sharding:
+    unit: concept_stream_layer_permblock
+    block_size: 25
+    stride: true
+    per_task_outputs_only: true
+    skip_existing_units: true
+    assert_block_size_matches: true
+
+  outputs:
+    perm_dir: results/hubert/step5/lufs/permutation
+    unit_dir: results/hubert/step5/lufs/permutation/nulls
+    unit_pattern: "results/hubert/step5/lufs/permutation/nulls/{concept}__{stream}__{layer_id}__block{block:04d}.csv"
+    unit_columns: [concept, stream, layer, layer_id, permutation, block,
+                   block_size, metric, statistic, n_folds, fold_values,
+                   elapsed_sec, host, git_commit]
+
+    null_csv: results/hubert/step5/lufs/step5_permutation_null.csv
+    max_null_csv: results/hubert/step5/lufs/step5_permutation_max_null.csv
+    pvalues_csv: results/hubert/step5/lufs/step5_permutation_pvalues.csv
+    significance_csv: results/hubert/step5/lufs/step5_permutation_significance.csv
+
+    run_metadata_json: results/hubert/step5/lufs/step5_permutation_run_metadata.json
+
+    report_txt: results/hubert/step5/lufs/step5_permutation_report.txt
+
+    table_txt: reports/hubert/step5/exp1_permutation_table.txt
+    table_tex: reports/hubert/step5/exp1_permutation_table.tex
+    figure_pdf: reports/hubert/step5/exp1_permutation_null.pdf
+
+    pvalue_columns:
+      - concept
+      - role
+      - stream
+      - layer
+      - layer_id
+      - metric
+      - t_observed
+      - null_mean
+      - null_std
+      - null_max
+      - n_permutations
+      - n_ge_observed
+      - p_uncorrected
+      - n_ge_observed_maxnull
+      - p_max_statistic
+      - p_bonferroni
+      - significant_uncorrected
+      - significant_corrected
+
+  validation:
+    assert_every_unit_present: true
+    assert_permutations_contiguous: true
+    assert_same_folds_as_observed: true
+    assert_observed_matches_summary_csv: true
+    assert_one_pvalue_per_layer: true
+    assert_p_floor: true
+    assert_no_final_test_anywhere: true
+    assert_label_multiset_preserved: true
+
+layer_selection:
+  enabled: false
+
+  conditions:
+    - real
+
+  selection:
+    metric_from_cv_config: primary_metric
+    statistic: inner_val_mean_of_selected_candidate
+    aggregate: mean_over_inner_folds
+    tail: greater
+    tie_break: lowest_layer_index
+
+  outer_test_from: results/hubert/step5/lufs/probe_results_folds.csv
+  outer_test_condition: real
+
+  sharding:
+    stride: true
+
+  outputs:
+    shard_dir: results/hubert/step5/lufs/shards
+    shard_pattern: results/hubert/step5/lufs/shards/inner_layer_scores_shard{shard}.csv
+    shard_metadata_pattern: results/hubert/step5/lufs/shards/inner_layer_scores_metadata_shard{shard}.json
+
+    inner_scores_csv: results/hubert/step5/lufs/step5_inner_layer_scores.csv
+    selection_csv: results/hubert/step5/lufs/step5_layer_selection.csv
+    nested_summary_csv: results/hubert/step5/lufs/step5_layer_selection_nested.csv
+
+    run_metadata_json: results/hubert/step5/lufs/step5_layer_selection_run_metadata.json
+    report_md: reports/hubert/step5/layer_selected_lufs.md
+
+    inner_score_columns:
+      - stream
+      - layer
+      - layer_id
+      - outer_fold
+      - condition
+      - selected_hyperparameter
+      - selected_params
+      - metric
+      - inner_val_mean
+      - inner_val_std
+      - n_inner
+      - inner_val_values
+      - outer_test_value
+
+    selection_columns:
+      - stream
+      - outer_fold
+      - condition
+      - metric
+      - layer_selected_inner
+      - inner_val_mean_at_selected
+      - outer_test_at_inner_selected
+      - layer_best_outer
+      - outer_test_at_best_outer
+      - selection_optimism
+      - agrees_with_reported_peak
+
+  validation:
+    assert_every_unit_present: true
+    assert_five_outer_folds: true
+    assert_selected_c_matches_probe_results: true
+    assert_inner_folds_match_config: true
+    assert_selection_uses_inner_only: true
+    assert_outer_test_values_match_folds_csv: true
+    assert_no_final_test_anywhere: true

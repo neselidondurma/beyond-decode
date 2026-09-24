@@ -1,0 +1,136 @@
+input:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  vad_config: config/step3_vad.yaml
+
+  manual_segmentations_config: config/manual_segmentations.yaml
+
+  folds_are_reference_only: true
+
+partitions:
+  DEV:
+    split: train
+    audio_dir: data/Adresso/train_split/preprocessed
+    segmentation_dir: data/Adresso/train_split/segmentation
+    pat_dir: data/Adresso/train_split/PAT
+  FINAL_TEST:
+    split: test
+    audio_dir: data/Adresso/test_split/preprocessed
+    segmentation_dir: data/Adresso/test_split/segmentation
+    pat_dir: data/Adresso/test_split/PAT
+
+pat:
+  extract_labels:
+    - PAR
+  excluded_labels:
+    INT: interviewer speech
+    OVERLAP: simultaneous speech; participant not isolable by timestamps
+    ERR: VAD-positive speech with no speaker identity in the annotations
+    SIL: not speech
+
+  padding_sec: 0.0
+  merge_adjacent: false
+
+concatenate: false
+
+temporal:
+  overshoot_tolerance_sec: 0.05
+  require_start_non_negative: true
+  require_end_after_start: true
+  clip_to_duration: true
+  min_samples: 1
+
+audio:
+  expected_sample_rate_hz: 16000
+  expected_channels: 1
+  expected_subtype: FLOAT
+  output_subtype: FLOAT
+  assert_matches_source: true
+
+naming:
+  pattern: "{participant_id}_pat_{index:04d}.wav"
+  index_from: 1
+  order_by: start_time
+  participant_subdir: true
+
+short_chunks:
+  discard: false
+  pad: false
+  very_short_sec: 0.025
+  report_quantiles: [0.0, 0.25, 0.5, 0.75, 1.0]
+
+zero_pat:
+  allowed: true
+  status_label: no_valid_pat_chunks
+  fallback_to_full: false
+
+rebuild:
+  policy: clean_rebuild
+  verify_existing_matches_config: true
+
+outputs:
+  step3_dir: results/step3
+  shard_manifest_pattern: results/step3/manifests/pat_chunks_shard{shard}.csv
+  shard_dir: results/step3/manifests
+
+  manifest_csv: results/step3/pat_chunks_manifest.csv
+  participant_summary_csv: results/step3/pat_participant_summary.csv
+  invalid_intervals_csv: results/step3/pat_invalid_intervals.csv
+  missing_inputs_csv: results/step3/pat_missing_inputs.csv
+  vad_inventory_csv: results/step3/inventory.csv
+  run_metadata_json: results/step3/step3_run_metadata.json
+  validation_report_txt: results/step3/step3_validation_report.txt
+
+  reports_dir: reports/step3
+  summary_table_txt: reports/step3/pat_summary_table.txt
+  summary_table_tex: reports/step3/pat_summary_table.tex
+
+  manifest_columns:
+    - participant_id
+    - partition
+    - source_audio
+    - chunk_id
+    - chunk_path
+    - start_sec
+    - end_sec
+    - duration_sec
+    - vad_positive
+    - segment_label
+    - segmentation_source
+    - annotation_reason
+    - sample_rate_hz
+    - channels
+    - n_samples
+
+  summary_columns:
+    - participant_id
+    - partition
+    - n_pat_chunks
+    - total_pat_duration_sec
+    - full_duration_sec
+    - pat_fraction
+    - status
+    - segmentation_status
+    - n_very_short_chunks
+    - min_chunk_sec
+    - median_chunk_sec
+    - max_chunk_sec
+
+validation:
+  expect_n_dev: 166
+  expect_n_final_test: 71
+  assert_no_concatenation: true
+  assert_partition_isolation: true
+  assert_manifest_matches_disk: true
+  assert_chunks_within_source: true
+  assert_positive_duration: true
+  assert_unique_chunk_ids: true
+  fail_on_missing_input: true
+
+summary_table:
+  caption: >-
+    Participant-speech (PAT) stream generation for the two ADReSSo partitions.
+    PAT is pyannote VAD-positive speech attributed to the participant by the
+    shipped segmentation; each retained interval is stored as an individual
+    16\,kHz mono waveform and never concatenated. Descriptive only.
+  label: tab:step3_pat

@@ -1,0 +1,82 @@
+output_root: results/test_run
+
+shared:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  cv_config: config/5foldncv.yaml
+  models_config: config/models/regression_models.yaml
+
+  cohort_csv: results/step1/cohort.csv
+  cohort_final_test_csv: results/step1/cohort_final_test.csv
+  folds_csv: results/step2/folds_fixed.csv
+
+  streams: [FULL, PAT]
+
+  target:
+    name: diagnosis
+    column: diagnosis
+    positive_class: AD
+    negative_class: CN
+    positive_label_value: 1
+    negative_label_value: 0
+
+  seed: 42
+
+backbones:
+  hubert:
+    display_name: HuBERT
+    features_config: config/step4_features.yaml
+    probing_config: config/step5_probing.yaml
+    exp2_config: config/step7_exp2.yaml
+    exp3a_config: config/step8_exp3a.yaml
+    exp3b_config: config/step9_exp3b.yaml
+    exp_control_config: config/exp2_3_control.yaml
+
+    feature_manifest_csv: results/hubert/step4/hubert_feature_manifest.csv
+    segment_index_csv: results/hubert/step4/step4_segment_index.csv
+    probe_best_layer_csv: results/hubert/step5/probe_best_layer.csv
+
+    dev_exp2_summary_csv: results/hubert/step7/exp2_summary.csv
+    dev_exp3a_summary_csv: results/hubert/step8/exp3a_summary.csv
+    dev_exp3b_summary_csv: results/hubert/step9/exp3b_summary.csv
+
+    output_dir: results/test_run/hubert
+
+  wav2vec2:
+    display_name: Wav2Vec2
+    features_config: config/step4_features_wav2vec2.yaml
+    probing_config: config/step5_probing_wav2vec2.yaml
+    exp2_config: config/step7_exp2_wav2vec2.yaml
+    exp3a_config: config/step8_exp3a_wav2vec2.yaml
+    exp3b_config: config/step9_exp3b_wav2vec2.yaml
+    exp_control_config: config/exp2_3_control_wav2vec2.yaml
+
+    feature_manifest_csv: results/wav2vec2/step4/wav2vec2_feature_manifest.csv
+    segment_index_csv: results/wav2vec2/step4/step4_segment_index.csv
+    probe_best_layer_csv: results/wav2vec2/step5/probe_best_layer.csv
+
+    dev_exp2_summary_csv: results/wav2vec2/step7/exp2_summary.csv
+    dev_exp3a_summary_csv: results/wav2vec2/step8/exp3a_summary.csv
+    dev_exp3b_summary_csv: results/wav2vec2/step9/exp3b_summary.csv
+
+    output_dir: results/test_run/wav2vec2
+
+  wavlm:
+    display_name: WavLM
+    features_config: config/step4_features_wavlm.yaml
+    probing_config: config/step5_probing_wavlm.yaml
+    exp2_config: config/step7_exp2_wavlm.yaml
+    exp3a_config: config/step8_exp3a_wavlm.yaml
+    exp3b_config: config/step9_exp3b_wavlm.yaml
+    exp_control_config: config/exp2_3_control_wavlm.yaml
+
+    feature_manifest_csv: results/wavlm/step4/wavlm_feature_manifest.csv
+    segment_index_csv: results/wavlm/step4/step4_segment_index.csv
+    probe_best_layer_csv: results/wavlm/step5/probe_best_layer.csv
+
+    dev_exp2_summary_csv: results/wavlm/step7/exp2_summary.csv
+    dev_exp3a_summary_csv: results/wavlm/step8/exp3a_summary.csv
+    dev_exp3b_summary_csv: results/wavlm/step9/exp3b_summary.csv
+
+    output_dir: results/test_run/wavlm
+

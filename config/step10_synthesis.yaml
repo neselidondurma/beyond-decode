@@ -1,0 +1,120 @@
+development_cohort_n: 166
+final_test_cohort_n: 71
+config_sources:
+  acoustic_conditions: config/step6_synthetic.yaml
+  intervention_roles: config/intervention_conditions.yaml
+  probe_snr_concept: config/step5_probing_wada_snr_db.yaml
+  probe_reverb_concept: config/step5_probing_srmr.yaml
+  probe_diagnosis: config/step5_probing.yaml
+  probe_mmse: config/step5_probing_mmse.yaml
+  exp2: config/step7_exp2.yaml
+  exp3a: config/step8_exp3a.yaml
+  exp3b: config/step9_exp3b.yaml
+  layer_sweep_mode: config/layer_sweep_mode.yaml
+  ncv: config/5foldncv.yaml
+  plotting_colors: config/plotting/plotting.yaml
+  split_cohort: config/folds.yaml
+
+inputs:
+  step2:
+    folds_csv: {path: results/step2/folds_fixed.csv, experiment: cohort, required: true}
+
+  step5:
+    snr_concept:
+      concept: snr
+      probe_results_summary_csv: {path: results/hubert/step5/wada_snr_db/probe_results_summary.csv, experiment: exp1, required: true}
+      probe_best_layer_csv:      {path: results/hubert/step5/wada_snr_db/probe_best_layer.csv, experiment: exp1, required: true}
+      validation_report_txt:     {path: results/hubert/step5/wada_snr_db/step5_validation_report.txt, experiment: exp1, required: true}
+    reverb_concept:
+      concept: reverberation
+      probe_results_summary_csv: {path: results/hubert/step5/srmr/probe_results_summary.csv, experiment: exp1, required: true}
+      probe_best_layer_csv:      {path: results/hubert/step5/srmr/probe_best_layer.csv, experiment: exp1, required: true}
+      validation_report_txt:     {path: results/hubert/step5/srmr/step5_validation_report.txt, experiment: exp1, required: true}
+    diagnosis:
+      probe_results_summary_csv:    {path: results/hubert/step5/probe_results_summary.csv, experiment: exp1, required: false}
+      probe_best_layer_csv:         {path: results/hubert/step5/probe_best_layer.csv, experiment: exp1, required: false}
+      permutation_pvalues_csv:      {path: results/hubert/step5/step5_permutation_pvalues.csv, experiment: exp1_control, required: false}
+      permutation_significance_csv: {path: results/hubert/step5/step5_permutation_significance.csv, experiment: exp1_control, required: false}
+      validation_report_txt:        {path: results/hubert/step5/step5_validation_report.txt, experiment: exp1, required: false}
+    mmse:
+      probe_results_summary_csv: {path: results/hubert/step5/mmse/probe_results_summary.csv, experiment: exp1, required: false}
+      probe_best_layer_csv:      {path: results/hubert/step5/mmse/probe_best_layer.csv, experiment: exp1, required: false}
+
+  step7:
+    subject_effects_csv: {path: results/hubert/step7/exp2_subject_effects.csv, experiment: exp2, required: true}
+    summary_csv:         {path: results/hubert/step7/exp2_summary.csv, experiment: exp2, required: true}
+    validation_report_txt: {path: results/hubert/step7/step7_validation_report.txt, experiment: exp2, required: true}
+
+  step8:
+    subject_geometry_csv:   {path: results/hubert/step8/exp3a_subject_geometry.csv, experiment: exp3a, required: true}
+    summary_csv:            {path: results/hubert/step8/exp3a_summary.csv, experiment: exp3a, required: true}
+    statistical_tests_csv:  {path: results/hubert/step8/exp3a_statistical_tests.csv, experiment: exp3a, required: true}
+    null_distributions_csv: {path: results/hubert/step8/exp3a_null_distributions.csv, experiment: exp3a, required: true}
+    identity_check_csv:     {path: results/hubert/step8/exp3a_identity_check.csv, experiment: exp3a, required: true}
+    crosscheck_csv:         {path: results/hubert/step8/exp3a_exp2_crosscheck.csv, experiment: exp3a, required: true}
+    cosine_source_csv:      {path: reports/hubert/step8/exp3a_cosine_alignment_source_data.csv, experiment: exp3a, required: true}
+    projection_source_csv:  {path: reports/hubert/step8/exp3a_projection_onto_ad_axis_source_data.csv, experiment: exp3a, required: true}
+    null_vs_observed_source_csv: {path: reports/hubert/step8/exp3a_null_vs_observed_source_data.csv, experiment: exp3a, required: true}
+    paired_logits_source_csv: {path: reports/hubert/step8/exp3a_paired_ad_logits_source_data.csv, experiment: exp3a, required: true}
+    validation_report_txt:  {path: results/hubert/step8/step8_validation_report.txt, experiment: exp3a, required: true}
+    final_report_txt:       {path: reports/hubert/step8/exp3a_report.txt, experiment: exp3a, required: true}
+
+  step9:
+    layer_profile_exploratory_csv: {path: reports/hubert/step9/exp3b_layer_profile_exploratory_source_data.csv, experiment: exp3b, required: false}
+    subject_steering_csv:   {path: results/hubert/step9/exp3b_subject_steering.csv, experiment: exp3b, required: false}
+    control_steering_csv:   {path: results/hubert/step9/exp3b_control_steering.csv, experiment: exp3b, required: false}
+    fold_summary_csv:       {path: results/hubert/step9/exp3b_fold_summary.csv, experiment: exp3b, required: false}
+    summary_csv:            {path: results/hubert/step9/exp3b_summary.csv, experiment: exp3b, required: false}
+    dose_response_csv:      {path: results/hubert/step9/exp3b_dose_response.csv, experiment: exp3b, required: false}
+    symmetry_csv:           {path: results/hubert/step9/exp3b_sign_symmetry.csv, experiment: exp3b, required: false}
+    statistical_tests_csv:  {path: results/hubert/step9/exp3b_statistical_tests.csv, experiment: exp3b, required: false}
+    control_comparison_csv: {path: results/hubert/step9/exp3b_observed_vs_controls.csv, experiment: exp3b, required: false}
+    sanity_checks_csv:      {path: results/hubert/step9/exp3b_sanity_checks.csv, experiment: exp3b, required: false}
+    calibration_csv:        {path: results/hubert/step9/exp3b_alpha_calibration.csv, experiment: exp3b, required: false}
+    validation_report_txt:  {path: results/hubert/step9/step9_validation_report.txt, experiment: exp3b, required: false}
+    final_report_txt:       {path: reports/hubert/step9/exp3b_report.txt, experiment: exp3b, required: false}
+
+outputs:
+  root_dir: results_synthesis
+  figures_dir: results_synthesis/figures
+  supplementary_dir: results_synthesis/supplementary
+  tables_dir: results_synthesis/tables
+  captions_dir: results_synthesis/captions
+  results_dir: results/step10
+  reports_dir: reports/step10
+
+  input_inventory_csv: results/step10/step10_input_inventory.csv
+  development_summary_csv: results_synthesis/tables/development_summary.csv
+  figure_source_data_csv: results_synthesis/tables/figure_source_data.csv
+  figure_captions_md: results_synthesis/captions/figure_captions.md
+  plot_manifest_yaml: results_synthesis/plot_manifest.yaml
+  report_md: results_synthesis/report.md
+  validation_report_txt: results/step10/step10_validation_report.txt
+  run_metadata_json: results/step10/step10_run_metadata.json
+
+  figures:
+    fig2_exp1_encoding: {pdf: results_synthesis/figures/fig2_exp1_encoding.pdf, png: results_synthesis/figures/fig2_exp1_encoding.png}
+    fig3_exp2_exp3a:    {pdf: results_synthesis/figures/fig3_exp2_exp3a.pdf, png: results_synthesis/figures/fig3_exp2_exp3a.png}
+    fig4_exp3b_layerwise_steering: {pdf: results_synthesis/figures/fig4_exp3b_layerwise_steering.pdf, png: results_synthesis/figures/fig4_exp3b_layerwise_steering.png}
+
+figures:
+  formats: [pdf, png]
+  dpi: 300
+  source_data_suffix: "_source_data.csv"
+  panels_by: stream
+  colors:
+    conditions_key: conditions
+    severity_gradient_key: severity_gradient
+    references_key: references
+    text_key: text
+    diagnosis_key: diagnosis_groups
+  chance_level: 0.5
+
+streams: [FULL, PAT]
+
+wording:
+  forbidden_phrases: ["mechanism proven", "proves that", "biologically causes"]
+  preferred_phrases:
+    - "consistent with representational mediation"
+    - "nuisance-related representational pathway"
+    - "model-internal causal influence"

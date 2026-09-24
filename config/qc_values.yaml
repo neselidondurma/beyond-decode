@@ -1,0 +1,214 @@
+partitions:
+  DEV:
+    expected_n: 166
+    audio_dir: data/Adresso/train_split
+    labels_csv: data/Adresso/train_split/adresso-train-mmse-scores_orig.csv
+    role: development
+
+  FINAL_TEST:
+    expected_n: 71
+    audio_dir: data/Adresso/test_split
+    labels_csv: data/Adresso/test_split/adresso-test-mmse-scores.csv
+    role: final_evaluation
+
+labels:
+  id_col: adressfname
+  diagnosis_col: dx
+  mmse_col: mmse
+  diagnosis_map:
+    ad: AD
+    cn: CN
+
+audio:
+  extension: .wav
+
+preprocessing:
+  target_sample_rate_hz: 16000
+  target_channels: 1
+  target_dtype: float32
+  downmix: mean
+  output_subdir: preprocessed
+
+clipping:
+  clipdetect_max_threshold: 0.995
+  clipdetect_min_threshold: 0.995
+
+basic_checks:
+  allowed_sample_rates_hz: [44100]
+  allowed_channels: [1, 2]
+  min_duration_sec: 0.5
+  amplitude_min: -1.0
+  amplitude_max: 1.0
+  amplitude_tolerance: 0.000001
+
+vad:
+  sample_rate_hz: 16000
+  frame_ms: 30
+  aggressiveness: 2
+
+reverb_proxy:
+  pre_frames: 2
+  tail_frames: 2
+  gap_frames: 1
+  floor_frames: 3
+
+silence:
+  frame_ms: 30
+  rms_threshold_db: -50.0
+
+spectrum:
+  hf_cutoff_hz: 4000
+  rolloff_frac: 0.9
+
+srmr:
+  resample_rate_hz: 16000
+  fast: true
+  norm: false
+
+wada_snr:
+  epsilon: 1.0e-10
+  clamp_to_table_range: true
+
+validation:
+  require_finite:
+    - wada_snr_db
+    - srmr
+    - duration_sec
+  require_positive:
+    - duration_sec
+  fail_on_any_error: true
+  warn_duration_min_sec: 5.0
+  warn_duration_max_sec: 300.0
+
+failure_handling:
+  statuses:
+    - ok
+    - missing_audio
+    - audio_read_error
+    - preprocess_error
+    - invalid_duration
+    - wada_failure
+    - srmr_failure
+    - non_finite_metric
+    - missing_label
+
+outputs:
+  step1_dir: results/step1
+  cohort_csv: results/step1/cohort.csv
+  cohort_partition_pattern: results/step1/cohort_{partition}.csv
+  preprocessed_manifest_pattern: results/step1/preprocessed_{partition}.csv
+  qc_metrics_pattern: results/step1/qc_metrics_{partition}.csv
+  qc_dir: results/qc
+  canonical_qc_csv: results/qc/full_recording_qc.csv
+  qc_dev_csv: results/qc/qc_dev.csv
+  qc_final_test_csv: results/qc/qc_final_test.csv
+  run_metadata_json: results/qc/step1_run_metadata.json
+  validation_report_txt: results/qc/step1_validation_report.txt
+  reports_dir: reports/step1
+  latex_table_tex: reports/step1/qc_summary_table.tex
+
+summary_table:
+  metrics:
+    - column: wada_snr_db
+      label: WADA-SNR (dB)
+      decimals: 2
+    - column: srmr
+      label: SRMR
+      decimals: 2
+    - column: duration_sec
+      label: Duration (s)
+      decimals: 1
+    - column: rms
+      label: RMS
+      decimals: 4
+    - column: peak_amplitude
+      label: Peak amplitude
+      decimals: 3
+    - column: clipdetect_clipped_frac_max_channel
+      label: Clipped samples (frac)
+      decimals: 5
+  caption: >-
+    Full-recording acoustic QC for the two top-level ADReSSo partitions,
+    measured on the unified 16\,kHz mono float32 audio. Descriptive
+    statistics only; no partition-comparison test was used to make any
+    experimental decision.
+  label: tab:step1_qc
+
+dataset_statistics_table:
+  latex_tex: reports/step1/dataset_statistics_table.tex
+
+  partitions:
+    - name: DEV
+      label: Train
+    - name: FINAL_TEST
+      label: Test
+
+  groups:
+    - value: CN
+      label: HC
+    - value: AD
+      label: AD
+
+  metric_column_label: Feature
+  count_row_label: Subjects ($N$)
+  p_decimals: 3
+
+  joins:
+    step3_pat:
+      csv: results/step3/pat_participant_summary.csv
+      columns:
+        - total_pat_duration_sec
+        - pat_fraction
+        - n_pat_chunks
+
+  derived:
+    pat_percent:
+      expr: pat_fraction * 100
+
+  censoring:
+    report_threshold: 0.10
+
+  metrics:
+    - column: mmse
+      label: MMSE
+      decimals: 1
+    - column: duration_sec
+      label: Recording duration (s)
+      decimals: 1
+    - column: total_pat_duration_sec
+      label: Participant speech (s)
+      decimals: 1
+    - column: pat_percent
+      label: Participant speech (\% of recording)
+      decimals: 1
+    - column: n_pat_chunks
+      label: Participant turns ($n$)
+      decimals: 1
+    - column: wada_snr_db
+      label: WADA-SNR (dB)
+      decimals: 1
+      ceiling: 100.0
+      censored_row_label: \quad at 100\,dB estimator ceiling, $n$ (\%)
+    - column: snr_db_vad
+      label: VAD SNR (dB)
+      decimals: 1
+    - column: srmr
+      label: SRMR
+      decimals: 2
+    - column: lufs
+      label: Loudness (LUFS)
+      decimals: 1
+
+  preamble:
+    - \scriptsize
+    - \setlength{\tabcolsep}{1.3pt}
+    - \renewcommand{\arraystretch}{0.84}
+
+  caption: >-
+    Cognitive and recording-level characteristics of the train and test sets.
+    Values are mean $\pm$ SD or count; $p$ compares HC and AD
+    (Mann--Whitney $U$ for continuous rows, Fisher's exact test for counts,
+    uncorrected). WADA-SNR is a lookup estimator bounded at 100\,dB and two
+    thirds of the corpus is pinned there, so its mean is censored; the
+    unbounded VAD SNR row is the one to read for recording cleanliness.
+  label: tab:dataset_statistics_exp_hold

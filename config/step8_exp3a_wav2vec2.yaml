@@ -1,0 +1,456 @@
+input:
+  folds_csv: results/step2/folds_fixed.csv
+
+  forbidden_cohort_files:
+    - results/step1/cohort.csv
+    - results/step1/cohort_final_test.csv
+
+  feature_manifest_csv: results/wav2vec2/step4/wav2vec2_feature_manifest.csv
+  features_config: config/step4_features_wav2vec2.yaml
+
+  model_index_csv: results/wav2vec2/step5/step5_model_index.csv
+  probing_config: config/step5_probing_wav2vec2.yaml
+  best_layer_csv: results/wav2vec2/step5/probe_best_layer.csv
+
+  synthetic_config: config/step6_synthetic.yaml
+  synthetic_audio_manifest_csv: results/step6/synthetic_audio_manifest.csv
+  synthetic_segment_manifest_csv: results/step6/synthetic_segment_manifest.csv
+
+  exp2_subject_effects_csv: results/wav2vec2/step7/exp2_subject_effects.csv
+  exp2_summary_csv: results/wav2vec2/step7/exp2_summary.csv
+
+  cv_config: config/5foldncv.yaml
+  models_config: config/models/regression_models.yaml
+  plotting_config: config/plotting/plotting.yaml
+
+  exp_control_config: config/exp2_3_control_wav2vec2.yaml
+
+partition:
+  use: DEV
+  expected_n: 166
+  forbidden: FINAL_TEST
+  forbidden_expected_n: 71
+
+target:
+  name: diagnosis
+  column: diagnosis
+  positive_class: AD
+  negative_class: CN
+  positive_label_value: 1
+  negative_label_value: 0
+  class_display_names:
+    AD: AD
+    CN: HC
+
+readout:
+  source: step5_model_index
+  model_condition: real
+  path_column: model_path
+
+  expect_pipeline: [StandardScaler, LogisticRegression]
+  locate_steps_by: class
+  scaler_class: StandardScaler
+  classifier_class: LogisticRegression
+  pipeline_description: "StandardScaler -> LogisticRegression"
+
+  verify_sha256: true
+  refit_forbidden: true
+  assert_no_fit_call_in_step8_sources: true
+
+  coordinate_system: raw_pooled_feature_space
+  w_eff_formula: "coef_ / scaler.scale_"
+
+  coordinate_system_description: >-
+    w_AD is expressed as coef_, the frozen pipeline's LogisticRegression
+    coefficient in its OWN standardised coordinates -- the space the classifier
+    actually decides in. d_C = h_do(C) - h_ORIGINAL is carried into that same
+    space as d_tilde = d_C / scaler.scale_ (no mean is subtracted; it already
+    cancelled in the difference), so the two are compared in one matched
+    space. This is the PRIMARY cosine reported in every table.
+
+  also_report_standardized_space: true
+  standardized_space_description: >-
+    w_eff = coef_ / scaler.scale_, the gradient of the frozen pipeline's
+    decision function carried into the raw pooled-feature coordinates instead,
+    compared against the untransformed displacement d_C. Same logit
+    displacement as the primary form, a different cosine. Reported only as a
+    backward-compatibility diagnostic, never as evidence on its own.
+
+  assert_scaler_affine: true
+  assert_scaler_diagonal: true
+  assert_scale_strictly_positive: true
+
+  orientation:
+    verify_against_classes_attribute: true
+    ad_label_value: 1
+    record_column: ad_orientation_sign
+    fail_if_not_binary: true
+
+streams: [FULL, PAT, SIL]
+analyse_streams_separately: true
+
+layers:
+  id_pattern: "layer_{index:02d}"
+  n_layers_in_npz: 25
+  hidden_dim: 1024
+  role_primary: primary
+  role_other: exploratory
+  assert_primary_layer_is_step5_selection: true
+  primary_layer_caveat: >-
+    Layer 12 was prespecified from Experiment 1 on DEV. Its lead over layers
+    10, 11, 13 and 15 is about 0.017 balanced accuracy, inside the fold SD, so
+    it is a prespecified layer and not a robustly separated one.
+
+interventions:
+  orientation: "d = h_do(C) - h_ORIGINAL"
+  orientation_sign: 1
+  orientation_description: >-
+    Positive nuisance direction = adding the degradation. A positive projection
+    onto w_AD means the degradation moves the representation towards
+    AD-positive evidence.
+  require_paired: true
+  assert_pair_exists_for_every_subject: true
+  assert_step6_timestamp_identity: true
+
+  acceptable_feature_status: [ok, ok_subframe_excluded]
+
+  assert_matching_feature_status: true
+  assert_matching_pooled_segment_counts: true
+  segment_count_columns: [n_pooled_segments, n_subframe_segments, n_source_segments]
+  timestamp_identity_streams: [PAT, SIL]
+
+geometry:
+  dtype: float64
+  quantities:
+    signed_cosine: true
+    signed_projection: true
+    ad_logit_displacement: true
+    direct_logit_difference: true
+    ad_probability_displacement: true
+    displacement_norm: true
+    standardized_space_cosine_and_projection: true
+
+  identity_check:
+    atol: 1.0e-08
+    rtol: 1.0e-06
+    fail_on_violation: true
+    identity_is_not_evidence: >-
+      w^T d == delta z is a LINEAR IDENTITY of the logistic-regression readout.
+      It holds for any displacement, including a random one, and is therefore an
+      implementation check on the coordinate system and the orientation -- NOT
+      independent causal evidence, and NOT a result beyond Experiment 2. What is
+      scientifically informative is whether the observed displacements have a
+      systematic sign, a non-negligible magnitude, reproducible alignment across
+      folds and streams, and specificity relative to the null directions in
+      section 9.
+
+  near_zero_displacement:
+    abs_tol: 1.0e-08
+    relative_tol_of_median_norm: 1.0e-03
+    cosine_when_undefined: nan
+    drop_row_from_analysis: false
+    report_count: true
+
+  sign_split:
+    threshold: 0.0
+    on_column: signed_projection
+
+uncertainty:
+  bootstrap:
+    enabled: true
+    n_resamples: 10000
+    cluster_unit: participant_id
+    method: percentile
+    ci_level: 0.95
+    seed: 8121
+  fold_summary:
+    enabled: true
+    std_ddof: 1
+  by_diagnosis:
+    enabled: true
+    role: descriptive
+
+nulls:
+  controls_on: true
+
+  sign_flip:
+    enabled: true
+    n_permutations: 10000
+    seed: 8122
+    share_vector_across_family: true
+    statistics: [mean_signed_projection, mean_ad_logit_change]
+    two_sided: true
+    family: [condition, layer]
+    max_statistic_correction: true
+    max_statistic_on: standardized_mean
+    report_bonferroni_as_reference: true
+
+  pairing_permutation:
+    enabled: true
+    n_permutations: 10000
+    seed: 8123
+    within: outer_fold
+    derangement: true
+    statistics:
+      - mean_signed_cosine
+      - fraction_projection_positive
+      - standardized_mean_projection
+    assert_mean_projection_invariant: true
+    invariance_atol: 1.0e-08
+    two_sided: true
+
+  random_direction:
+    enabled: true
+    n_draws: 10000
+    seed: 8124
+    distribution: gaussian_unit_sphere
+    per_fold_directions: true
+    orthogonalize_to_w: false
+    statistics: [mean_signed_cosine, mean_signed_projection]
+    two_sided: true
+
+  direction_generalization:
+    enabled: true
+    estimate_direction_on: outer_train
+    evaluate_on: outer_test
+    statistics:
+      - direction_generalization_cosine
+      - train_direction_ad_cosine
+      - predicted_delta_z
+      - observed_test_delta_z
+    compare_condition_pairs:
+      - [SNR_WHITE_20DB, SNR_WHITE_0DB]
+      - [SNR_REAL_20DB, SNR_REAL_0DB]
+      - [REVERB_SIM_T60_0P3, REVERB_SIM_T60_0P9]
+      - [REVERB_REAL_T60_0P3, REVERB_REAL_T60_0P9]
+
+  p_value_rule: "(1 + count) / (B + 1)"
+  alpha: 0.05
+
+  store_draws:
+    enabled: true
+    sign_flip: mean_signed_projection
+    pairing_permutation: mean_signed_cosine
+    random_direction: mean_signed_cosine
+    store_max_statistic: true
+  chunk_size: 500
+
+crosscheck:
+  exp2:
+    enabled: true
+    required: false
+    subject_column_candidates: [subject_id, participant_id]
+    fold_column_candidates: [fold, outer_fold]
+    condition_column_candidates: [condition, dataset_condition]
+    concept_column: concept
+    severity_column: severity
+    delta_column: delta_z
+    z_clean_column: z_clean
+    z_degraded_column: z_degraded
+    condition_to_concept_severity:
+      SNR_WHITE_10DB: {concept: snr, severity: moderate}
+      SNR_WHITE_0DB: {concept: snr, severity: severe}
+      REVERB_SIM_T60_0P3: {concept: reverberation, severity: moderate}
+      REVERB_SIM_T60_0P7: {concept: reverberation, severity: severe}
+    atol: 1.0e-06
+    rtol: 1.0e-04
+    detect_sign_convention_mismatch: true
+
+sharding:
+  unit: stream_layer_condition
+  stride: true
+  per_task_outputs_only: true
+
+outputs:
+  step8_dir: results/wav2vec2/step8
+  reports_dir: reports/wav2vec2/step8
+
+  geometry_index_csv: results/wav2vec2/step8/step8_geometry_index.csv
+  readout_index_csv: results/wav2vec2/step8/step8_readout_index.csv
+
+  shard_dir: results/wav2vec2/step8/shards
+  shard_geometry_pattern: results/wav2vec2/step8/shards/geometry_shard{shard}.csv
+  shard_metadata_pattern: results/wav2vec2/step8/shards/run_metadata_shard{shard}.json
+
+  displacement_dir: results/wav2vec2/step8/displacements
+  displacement_pattern: "results/wav2vec2/step8/displacements/{stream}__{layer_id}__{condition}.npz"
+
+  subject_csv: results/wav2vec2/step8/exp3a_subject_geometry.csv
+  fold_summary_csv: results/wav2vec2/step8/exp3a_fold_summary.csv
+  summary_csv: results/wav2vec2/step8/exp3a_summary.csv
+  by_diagnosis_csv: results/wav2vec2/step8/exp3a_summary_by_diagnosis.csv
+  statistical_tests_csv: results/wav2vec2/step8/exp3a_statistical_tests.csv
+  null_distributions_csv: results/wav2vec2/step8/exp3a_null_distributions.csv
+  direction_generalization_csv: results/wav2vec2/step8/exp3a_direction_generalization.csv
+  direction_pairs_csv: results/wav2vec2/step8/exp3a_direction_pair_cosines.csv
+  identity_check_csv: results/wav2vec2/step8/exp3a_identity_check.csv
+  crosscheck_csv: results/wav2vec2/step8/exp3a_exp2_crosscheck.csv
+  leakage_audit_csv: results/wav2vec2/step8/step8_leakage_audit.csv
+
+  run_metadata_json: results/wav2vec2/step8/step8_run_metadata.json
+  validation_report_txt: results/wav2vec2/step8/step8_validation_report.txt
+  final_report_txt: reports/wav2vec2/step8/exp3a_report.txt
+  final_report_tex: reports/wav2vec2/step8/exp3a_primary_table.tex
+
+  subject_columns:
+    - participant_id
+    - partition
+    - outer_fold
+    - diagnosis
+    - diagnosis_display
+    - stream
+    - layer
+    - layer_id
+    - analysis_role
+    - condition
+    - reference_condition
+    - intervention_orientation
+    - coordinate_system
+    - ad_orientation_sign
+    - model_path
+    - d_norm
+    - w_eff_norm
+    - signed_cosine
+    - signed_projection
+    - signed_cosine_standardized
+    - signed_projection_standardized
+    - d_norm_standardized
+    - w_dot_d
+    - z_original
+    - z_intervened
+    - delta_z_direct
+    - identity_abs_error
+    - identity_ok
+    - p_ad_original
+    - p_ad_intervened
+    - delta_p_ad
+    - pred_original
+    - pred_intervened
+    - prediction_flip
+    - near_zero_displacement
+    - cosine_defined
+    - status
+    - intervention_type
+    - shift_norm_std
+    - cosine_ad_std
+    - w_norm
+    - delta_z_ad
+    - delta_m_ad
+    - delta_z_identity_error
+    - delta_m_identity_error
+
+figures:
+  enabled: true
+  formats: [pdf, png]
+  dpi: 300
+  source_data_suffix: "_source_data.csv"
+  colors:
+    conditions_key: step6_conditions
+    diagnosis_key: diagnosis_groups
+    reference_key: reference
+  panels_by: stream
+  items:
+    cosine_distribution:
+      enabled: true
+      basename: exp3a_cosine_alignment
+      title: "Experiment 3A: signed cosine between d_C and w_AD"
+    projection_distribution:
+      enabled: true
+      basename: exp3a_projection_onto_ad_axis
+      title: "Experiment 3A: signed projection of d_C onto the AD axis"
+    paired_logits:
+      enabled: true
+      basename: exp3a_paired_ad_logits
+      title: "Experiment 3A: AD logit, original vs intervened"
+      also_probability_panel: true
+    null_vs_observed:
+      enabled: true
+      basename: exp3a_null_vs_observed
+      title: "Experiment 3A: observed alignment against the null distributions"
+    layer_profile:
+      enabled: auto
+      basename: exp3a_layer_profile_exploratory
+      title: "Experiment 3A (EXPLORATORY): alignment by layer"
+      role: exploratory
+
+validation:
+  assert_n_dev: 166
+  assert_every_dev_has_outer_fold: true
+  assert_dev_only: true
+  assert_no_final_test_anywhere: true
+  assert_final_test_flag_false: true
+  assert_no_final_test_row_in_folds_csv: true
+  assert_forbidden_cohort_files_never_read: true
+  forbidden_read_call_markers:
+    - "open("
+    - "read_csv"
+    - "read_parquet"
+    - "np.load"
+    - "joblib.load"
+    - "load_config("
+    - "read_text"
+
+  assert_primary_layer_present: true
+  assert_all_configured_layers_present: true
+  assert_streams_analysed_separately: true
+
+  assert_every_subject_once_per_unit: true
+  assert_prediction_from_own_outer_fold: true
+  assert_paired_conditions_complete: true
+
+  assert_models_frozen_and_hash_matched: true
+  assert_no_fit_call_in_step8_sources: true
+  assert_ad_orientation_verified: true
+  assert_coordinate_system_recorded: true
+  assert_identity_within_tolerance: true
+
+  assert_nulls_complete: true
+  assert_no_p_below_floor: true
+  assert_bootstrap_is_subject_clustered: true
+  assert_pairing_null_preserves_mean_projection: true
+  assert_direction_estimated_on_outer_train_only: true
+
+  assert_figures_exist: false
+  assert_source_data_for_every_figure: false
+  assert_no_hardcoded_colors_in_figures_source: true
+  assert_leakage_audit_complete: true
+
+  color_literal_patterns:
+    - "#[0-9a-fA-F]{6}"
+    - "color=\"(?!\\{)[a-z]+\""
+    - "color='(?!\\{)[a-z]+'"
+
+  required_artefacts:
+    - subject_csv
+    - fold_summary_csv
+    - summary_csv
+    - statistical_tests_csv
+    - null_distributions_csv
+    - direction_generalization_csv
+    - identity_check_csv
+    - run_metadata_json
+
+report:
+  sections: [A, B, C, D, E, F, G, H, I, J]
+  hubert_checkpoint: facebook/wav2vec2-large-960h
+  hubert_frozen: true
+  pooling_description: >-
+    global temporal frame mean over the stream's valid HuBERT frames (Step 4,
+    config/step4_features_wav2vec2.yaml); PAT pools every frame of every PAT chunk
+    weighted by frame count.
+  interpretation_ladder:
+    - "1. Experiment 1: the nuisance is decodable from the frozen representation."
+    - "2. Experiment 2: manipulating the nuisance changes the frozen AD classifier's prediction."
+    - "3. Experiment 3A: the nuisance-induced representational movement lies along the direction the AD readout uses."
+  verbatim_caveats:
+    identity: >-
+      w^T d = delta z is a linear identity of the logistic-regression readout.
+      It is an implementation check on the coordinate system and the
+      orientation, and a mathematical bridge between Experiment 2's prediction
+      change and this geometry. It is NOT independent causal evidence and adds
+      nothing beyond Experiment 2.
+    not_a_new_intervention: >-
+      Experiment 3A performs no new intervention. It characterises the
+      representational movement Step 6 created and Experiment 2 measured, and
+      must be described as a mechanistic/geometric analysis of that effect
+      rather than as an additional causal experiment.

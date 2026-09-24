@@ -1,0 +1,101 @@
+metadata:
+  verified_by: serli.kopar@uni-tuebingen.de
+  verified_on: 2026-09-05
+  method: manual listening to the preprocessed 16 kHz recording
+  version: 1
+
+rules:
+  full_recording_par:
+    description: >-
+      The recording contains participant speech only. One PAR row spanning
+      0 -- <audio duration>. Any VAD-negative region inside it stays SIL,
+      because VAD, not the annotation, decides speech vs non-speech; the
+      annotation only decides who is speaking.
+    writes_par: true
+    keeps_shipped_rows: false
+    requires_no_shipped_file: true
+
+  par_before_shipped_inv:
+    description: >-
+      The shipped file annotates the interviewer only. The participant speaks
+      BEFORE the interviewer's turn. One PAR row spanning 0 -- <first shipped
+      INV begin>; every shipped row is kept verbatim.
+    writes_par: true
+    keeps_shipped_rows: true
+    requires_no_shipped_file: false
+
+recordings:
+
+  adrso018:
+    partition: DEV
+    split: train
+    rule: full_recording_par
+    diagnosis: CN
+    audio_duration_sec: 63.7226
+    finding: participant speech only; no interviewer audible
+
+  adrso019:
+    partition: DEV
+    split: train
+    rule: full_recording_par
+    diagnosis: CN
+    audio_duration_sec: 50.0632
+    finding: participant speech only; no interviewer audible
+
+  adrso021:
+    partition: DEV
+    split: train
+    rule: full_recording_par
+    diagnosis: CN
+    audio_duration_sec: 78.0377
+    finding: participant speech only; no interviewer audible
+
+  adrso022:
+    partition: DEV
+    split: train
+    rule: full_recording_par
+    diagnosis: CN
+    audio_duration_sec: 33.0507
+    finding: participant speech only; no interviewer audible
+
+  adrso023:
+    partition: DEV
+    split: train
+    rule: full_recording_par
+    diagnosis: CN
+    audio_duration_sec: 52.0468
+    finding: participant speech only; no interviewer audible
+
+  adrsdt49:
+    partition: FINAL_TEST
+    split: test
+    rule: par_before_shipped_inv
+    diagnosis: CN
+    audio_duration_sec: 35.0391
+    shipped_rows_kept: 1
+
+output:
+  segmentation_dir_pattern: "data/Adresso/{split}_split/segmentation"
+  filename_pattern: "{participant_id}.csv"
+  time_unit: ms
+  columns: ["", "speaker", "begin", "end"]
+  quote_all: true
+  participant_label: PAR
+  interviewer_label: INV
+
+  written_manifest_csv: results/step3/manual_segmentations_written.csv
+
+safety:
+  refuse_if_existing_par_rows: true
+  refuse_if_file_exists_for_full_recording_rule: true
+  require_shipped_inv_for_before_rule: true
+  require_in_cohort: true
+  overwrite_own_output: true
+
+gate:
+  fail_on_unlisted_zero_par: true
+  message: >-
+    A recording has no PAR annotation and is not listed in
+    config/manual_segmentations.yaml. Listen to it, then either add it here
+    with the rule that describes what you heard, or record why it must stay
+    without a PAT stream.

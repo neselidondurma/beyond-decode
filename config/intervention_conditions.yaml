@@ -1,0 +1,40 @@
+reference_condition: ORIGINAL
+severity_order: [moderate, severe]
+
+concept_families:
+  snr:
+    syn: snr_additive
+    real: snr_real_noise
+  reverberation:
+    syn: reverb
+    real: reverb_real_rir
+
+match_tolerance:
+  wada_snr_db: 2.0
+  srmr: 1.0
+
+roles:
+  SNR_MODERATE:
+    concept: snr
+    family: syn
+    severity: moderate
+    target_metric: wada_snr_db
+    target_value: 10.0
+  SNR_SEVERE:
+    concept: snr
+    family: syn
+    severity: severe
+    target_metric: wada_snr_db
+    target_value: 0.0
+  REVERB_MODERATE:
+    concept: reverberation
+    family: syn
+    severity: moderate
+    target_metric: srmr
+    target_value: 6.175
+  REVERB_SEVERE:
+    concept: reverberation
+    family: syn
+    severity: severe
+    target_metric: srmr
+    target_value: 4.540

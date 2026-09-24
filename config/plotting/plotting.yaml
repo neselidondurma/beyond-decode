@@ -1,0 +1,102 @@
+concepts:
+  srmr: red
+  wada_snr_db: blue
+  clipping: green
+
+labels:
+  mmse: "tab:purple"
+  diagnosis: "tab:orange"
+
+step5_targets:
+  diagnosis:
+    FULL: "#c2410c"
+    PAT:  "#fdba74"
+  mmse:
+    FULL: "#6d28d9"
+    PAT:  "#c4b5fd"
+  wada_snr_db:
+    FULL: "#1d4ed8"
+    PAT:  "#93c5fd"
+  srmr:
+    FULL: "#b91c1c"
+    PAT:  "#fca5a5"
+  snr_db_vad:
+    FULL: "#0e7490"
+    PAT:  "#67e8f9"
+  lufs:
+    FULL: "#4d7c0f"
+    PAT:  "#bef264"
+
+exp2_concepts:
+  reverberation:
+    moderate: "#fca5a5"
+    strong: "#b91c1c"
+  snr:
+    moderate: "#93c5fd"
+    strong: "#1d4ed8"
+  clipping:
+    moderate: "#86efac"
+    strong: "#15803d"
+
+step6_conditions:
+  ORIGINAL: "#4b5563"
+  SNR_WHITE_10DB: "#93c5fd"
+  SNR_WHITE_0DB: "#1d4ed8"
+  REVERB_SIM_T60_0P3: "#fca5a5"
+  REVERB_SIM_T60_0P7: "#b91c1c"
+
+diagnosis_groups:
+  AD: "#d55e00"
+  HC: "#0072b2"
+  CN: "#0072b2"
+
+reference:
+  zero_line: "#111827"
+  chance_line: "#111827"
+  ci_band_alpha: 0.18
+  primary_layer_marker: "#111827"
+
+step9_steering:
+  random_direction: "#9ca3af"
+  shuffled_nuisance: "#6b7280"
+  baseline: "#4b5563"
+  positive_alpha: "#1d4ed8"
+  negative_alpha: "#b91c1c"
+  flagged: "#f59e0b"
+
+conditions:
+  snr:
+    syn:
+      label: "SNR — Synthetic"
+      base: "#C83E4D"
+    real:
+      label: "SNR — Real"
+      base: "#2F6DAE"
+
+  reverb:
+    syn:
+      label: "Reverb — Synthetic"
+      base: "#2F8F5B"
+    real:
+      label: "Reverb — Real"
+      base: "#E07A21"
+
+severity_gradient:
+  interpolation_space: "lab"
+  mild_white_mix: 0.58
+  severe_white_mix: 0.00
+  direction: "mild_to_severe"
+  min_contrast_against_white: 2.0
+
+references:
+  zero_line: "#4A4A4A"
+  chance_line: "#6B6B6B"
+  null_line: "#7A7A7A"
+  null_fill: "#D0D0D0"
+  random_direction: "#808080"
+  permutation: "#9A9A9A"
+  clinical_reference: "#555555"
+
+text:
+  primary: "#222222"
+  secondary: "#555555"

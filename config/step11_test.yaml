@@ -1,0 +1,554 @@
+input:
+  qc_config: config/qc_values.yaml
+  folds_config: config/folds.yaml
+  features_config: config/step4_features.yaml
+  probing_config: config/step5_probing.yaml
+  synthetic_config: config/step6_synthetic.yaml
+  exp2_config: config/step7_exp2.yaml
+  exp3a_config: config/step8_exp3a.yaml
+  exp3b_config: config/step9_exp3b.yaml
+  cv_config: config/5foldncv.yaml
+  models_config: config/models/regression_models.yaml
+  plotting_config: config/plotting/plotting.yaml
+
+  cohort_final_test_csv: results/step1/cohort_final_test.csv
+  cohort_csv: results/step1/cohort.csv
+
+  folds_csv: results/step2/folds_fixed.csv
+
+  feature_manifest_csv: results/hubert/step4/hubert_feature_manifest.csv
+  segment_index_csv: results/hubert/step4/step4_segment_index.csv
+  synthetic_audio_manifest_csv: results/step6/synthetic_audio_manifest.csv
+  synthetic_segment_manifest_csv: results/step6/synthetic_segment_manifest.csv
+
+  step5_model_index_csv: results/hubert/step5/step5_model_index.csv
+
+  dev_probe_summary_csv: results/hubert/step5/probe_results_summary.csv
+  dev_exp2_summary_csv: results/hubert/step7/exp2_summary.csv
+  dev_exp3a_summary_csv: results/hubert/step8/exp3a_summary.csv
+  dev_exp3b_summary_csv: results/hubert/step9/exp3b_summary.csv
+  dev_exp3b_dose_response_csv: results/hubert/step9/exp3b_dose_response.csv
+
+partition:
+  fit_on: DEV
+  fit_on_expected_n: 166
+  evaluate_on: FINAL_TEST
+  evaluate_on_expected_n: 71
+  forbidden_before_lock: FINAL_TEST
+  final_test_consumed_after_this_step: true
+
+target:
+  name: diagnosis
+  column: diagnosis
+  positive_class: AD
+  negative_class: CN
+  positive_label_value: 1
+  negative_label_value: 0
+  class_display_names:
+    AD: AD
+    CN: HC
+
+streams: [FULL, PAT]
+analyse_streams_separately: true
+
+layers:
+  readout_layer: 12
+  steering_layer: 11
+  id_pattern: "layer_{index:02d}"
+  n_hidden_states: 25
+  hidden_dim: 1024
+  no_test_layer_sweep: true
+reference_condition: ORIGINAL
+conditions:
+  SNR_WHITE_10DB:   {concept: snr,           severity: moderate, label: "SNR 10 dB"}
+  SNR_WHITE_0DB:     {concept: snr,           severity: severe,   label: "SNR 0 dB"}
+  REVERB_SIM_T60_0P3: {concept: reverberation, severity: moderate, label: "T60 0.3 s"}
+  REVERB_SIM_T60_0P7:  {concept: reverberation, severity: severe,   label: "T60 0.7 s"}
+severity_order: [moderate, severe]
+
+lock:
+  forbidden_paths:
+    - data/Adresso/test_split
+    - features/hubert_large_ft/FINAL_TEST
+    - results/step1/cohort_final_test.csv
+    - results/step1/preprocessed_final_test.csv
+    - results/step1/qc_metrics_final_test.csv
+    - results/qc/qc_final_test.csv
+  forbidden_read_call_markers:
+    - "open("
+    - "read_csv"
+    - "read_parquet"
+    - "np.load"
+    - "joblib.load"
+    - "load_config("
+    - "read_text"
+    - "Path("
+    - "glob("
+
+  record:
+    model:
+      hubert_checkpoint: facebook/hubert-large-ls960-ft
+      frozen: true
+      pooling: global_temporal_frame_mean over every valid HuBERT frame (Step 4)
+      feature_extraction: config/step4_features.yaml, unchanged
+    primary_layer: 12
+    steering_layer: 11
+    experiment1:
+      classifier: LogisticRegression
+      preprocessing: StandardScaler
+      hyperparameter_grid: config/models/regression_models.yaml (classification)
+      positive_class: AD
+      primary_metric: balanced_accuracy
+    ad_readout:
+      pipeline: "StandardScaler -> LogisticRegression"
+      preprocessing: StandardScaler
+      hyperparameter_selection: same procedure as experiment1, at layer 12
+      class_encoding: "AD=1, CN=0"
+      pooling: global_temporal_frame_mean (Step 4)
+      score: decision_function ("AD logit")
+    experiment2:
+      intervention: config/step6_synthetic.yaml conditions
+        [SNR_WHITE_10DB, SNR_WHITE_0DB, REVERB_SIM_T60_0P3, REVERB_SIM_T60_0P7]
+      orientation: "delta z = z(do(C)) - z(ORIGINAL)"
+      qc_rules: config/step4_features.yaml acceptable feature status
+      primary_outcome: mean paired delta_ad_logit, layer 12 only
+    experiment3a:
+      coordinate_system: raw_pooled_feature_space (w_eff = coef_ / scaler.scale_)
+      ad_positive_orientation: verified against the final AD readout's classes_
+      nuisance_positive_orientation: "C=0 -> C=1, i.e. ORIGINAL -> do(C)"
+      primary_statistic: signed_cosine
+      secondary_statistic: signed_projection
+    experiment3b:
+      steering_layer_k: 11
+      hook: "model.encoder.layers[11] output, before block 12's pre-attention LayerNorm"
+      direction_orientation: "C=0 -> C=1, i.e. ORIGINAL -> do(C)"
+      alphas: [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]
+      random_direction_control: 100 draws, norm-matched, alphas [-1, 1]
+    statistics:
+      ci_procedure: cluster percentile bootstrap over participant_id
+      bootstrap_resamples: 10000
+      bootstrap_seed: 11124
+      subject_level_aggregation: one row per (subject, stream, condition[, alpha])
+    software:
+      record_git_commit: true
+      record_config_sha256: true
+      record_package_versions: true
+      record_seeds: true
+
+final_models:
+  hyperparameter_selection:
+    engine: GridSearchCV
+    inner_folds: from_cv_config
+    from_models_config: classification
+    expect_class: LogisticRegression
+    report_hyperparameter: C
+    primary_metric_from_cv_config: primary_metric
+    refit: true
+
+  nuisance_concepts:
+    SNR_WHITE_10DB:
+      positive_class: SNR_WHITE_10DB
+      negative_class: ORIGINAL
+    SNR_WHITE_0DB:
+      positive_class: SNR_WHITE_0DB
+      negative_class: ORIGINAL
+    REVERB_SIM_T60_0P3:
+      positive_class: REVERB_SIM_T60_0P3
+      negative_class: ORIGINAL
+    REVERB_SIM_T60_0P7:
+      positive_class: REVERB_SIM_T60_0P7
+      negative_class: ORIGINAL
+    scheme: within_subject
+    label_source: feature_index_condition
+
+  ad_readout:
+    layer: 12
+    condition: ORIGINAL
+
+  steering_direction:
+    layer: 11
+    estimator: mean
+    scale_estimator: median_abs_projection
+    dtype: float64
+
+  outputs:
+    models_dir: results/step11/models
+    nuisance_path_pattern: "{models_dir}/final_dev_nuisance_{stream}_{condition}.joblib"
+    ad_path_pattern: "{models_dir}/final_dev_AD_{stream}.joblib"
+    directions_dir: results/step11/directions
+    directions_pattern: "{directions_dir}/{stream}__{condition}__k11.npz"
+    model_index_csv: results/step11/step11_model_index.csv
+    run_metadata_json: results/step11/step11b_run_metadata.json
+
+readout:
+  source: step11_final_models
+  path_column: model_path
+  expect_pipeline: [StandardScaler, LogisticRegression]
+  locate_steps_by: class
+  scaler_class: StandardScaler
+  classifier_class: LogisticRegression
+  pipeline_description: "StandardScaler -> LogisticRegression"
+  verify_sha256: true
+  refit_forbidden: true
+  coordinate_system: raw_pooled_feature_space
+  apply_as: full_pipeline_predict
+  orientation:
+    verify_against_classes_attribute: true
+    ad_label_value: 1
+    record_column: ad_orientation_sign
+    fail_if_not_binary: true
+
+compute:
+  device: auto
+  variant_batch_size: 128
+
+determinism:
+  seed: 110700
+  torch_deterministic: true
+
+steering:
+  layer_k: 11
+  readout_layer: 12
+  layer_id_pattern: "layer_{index:02d}"
+  n_transformer_layers: 24
+  hidden_dim: 1024
+  n_hidden_states: 25
+  assert_layer_k_lt_readout_layer: true
+  n_blocks_traversed: 1
+
+  alphas: [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0]
+  alpha_zero: 0.0
+  primary_realistic_alpha: 1.0
+  alpha_interpretation_bands:
+    within_protocol_scale: [-1.0, 1.0]
+    beyond_protocol_scale: [-2.0, 2.0]
+
+  scale:
+    estimator: median_abs_projection
+    formula: "s_k = median_i |d_{i,k,C} . u_{k,C}|"
+    estimated_on: all_dev
+    per: [stream, condition]
+    assert_strictly_positive: true
+    min_scale: 1.0e-08
+
+direction:
+  source: exp2_causal_displacement
+  layer: 11
+  displacement_space: raw_pooled_feature_space
+  formula: "d_{i,k,C} = h_{i,k}^{do(C)} - h_{i,k}^{ORIGINAL}"
+  reference_condition: ORIGINAL
+  conditions: [SNR_WHITE_10DB, SNR_WHITE_0DB, REVERB_SIM_T60_0P3, REVERB_SIM_T60_0P7]
+  orientation: "C = 0 -> C = 1, i.e. ORIGINAL -> do(C): adding the degradation"
+  orientation_sign: 1
+  estimator: mean
+  normalize: l2
+  estimated_on: all_dev
+  per: [stream, condition]
+  assert_unit_norm: true
+  unit_norm_atol: 1.0e-06
+  require_paired: true
+  acceptable_feature_status: [ok, ok_subframe_excluded]
+  assert_matching_feature_status: true
+  assert_matching_pooled_segment_counts: true
+  segment_count_columns: [n_pooled_segments, n_subframe_segments, n_source_segments]
+  dtype: float64
+  calibration:
+    enabled: true
+    quantiles: [0.05, 0.25, 0.5, 0.75, 0.95]
+
+controls:
+  random_direction:
+    enabled: true
+    role: primary_control
+    n_draws: 100
+    seed: 9121
+    distribution: gaussian_unit_sphere
+    norm_matched: true
+    per: [stream, condition]
+    alphas: [-1.0, 1.0]
+    two_sided: true
+  shuffled_nuisance:
+    enabled: true
+    role: secondary_control
+    n_permutations: 100
+    seed: 9122
+    permute: nuisance_label_within_all_dev
+    within: all_dev
+    alphas: [-1.0, 1.0]
+    renormalize: l2
+    reuse_scale: true
+    two_sided: true
+  zero_steering:
+    enabled: true
+    role: sanity_check
+    alpha: 0.0
+    compare_against: cached_step4_layer12_features
+    atol: 1.0e-04
+    rtol: 1.0e-05
+    fail_on_violation: true
+  same_layer_linear_identity:
+    enabled: true
+    role: sanity_check_not_evidence
+    steer_layer: 12
+    alphas: [-1.0, 1.0]
+    atol: 1.0e-05
+    never_report_as_steering_evidence: true
+
+qc:
+  manipulation_check:
+    enabled: true
+    expected_shift_atol: 1.0e-05
+  hidden_state_magnitude:
+    enabled: true
+    flag_relative_perturbation_above: 0.25
+    flag_label: large_perturbation
+  frames:
+    assert_frame_count_matches_prediction: true
+    subframe_policy: exclude_from_pooling
+
+outcome:
+  primary: delta_ad_logit
+  primary_formula: "delta z_steer(alpha) = z_AD(alpha) - z_AD(0)"
+  also_report: [delta_ad_probability]
+  secondary: [balanced_accuracy_after_steering, prediction_flip_rate]
+  prediction_threshold: 0.5
+
+dose_response:
+  enabled: true
+  per_subject_slope:
+    enabled: true
+    fit: ordinary_least_squares
+    x: alpha
+    y: delta_ad_logit
+    include_alpha_zero: true
+  sign_flip_test:
+    enabled: true
+    statistic: per_subject_slope
+    n_permutations: 10000
+    seed: 11123
+    two_sided: true
+    share_vector_across_family: true
+    family: [condition]
+    max_statistic_correction: true
+    max_statistic_on: standardized_mean
+    p_value_rule: "(1 + count) / (B + 1)"
+    alpha_level: 0.05
+
+uncertainty:
+  bootstrap:
+    enabled: true
+    n_resamples: 10000
+    cluster_unit: participant_id
+    method: percentile
+    ci_level: 0.95
+    seed: 11124
+  by_diagnosis:
+    enabled: true
+    role: descriptive
+
+experiment1_test:
+  metric:
+    primary: balanced_accuracy
+    also_report: [sensitivity, specificity, confusion_matrix]
+  uncertainty:
+    bootstrap:
+      enabled: true
+      n_resamples: 10000
+      cluster_unit: participant_id
+      method: percentile
+      ci_level: 0.95
+      seed: 11125
+  outputs:
+    subject_csv: results/step11/experiment1/step11_exp1_subject_predictions.csv
+    metrics_csv: results/step11/experiment1/step11_exp1_metrics.csv
+
+experiment2_test:
+  delta_definition: "z(do(C)) - z(ORIGINAL)"
+  positive_means: "more AD-like"
+  negative_means: "more HC-like"
+  crosscheck_z_clean_against_final_model: true
+  crosscheck_tolerance: 1.0e-8
+  statistics:
+    effect:
+      estimator: mean_of_subject_deltas
+      ci: {method: t, level: 0.95}
+      std_ddof: 1
+    permutation:
+      enabled: true
+      n_permutations: 10000
+      sign_flip_seed: 1171
+      statistic: abs_t
+      tail: two_sided
+      shared_across: [stream, condition]
+      subject_order: sorted_participant_id
+      identity_draw_is_the_plus_one: true
+      p_value_formula: "(1 + n_ge) / (B + 1)"
+    correction:
+      method: max_statistic
+      family: [stream, condition]
+      over: null
+      note: >-
+        Step 7's max-statistic correction is over the 25-layer sweep; Step 11
+        evaluates layer 12 alone, a single prespecified test, so its p-value
+        is the uncorrected sign-flip p and no correction is applied.
+    secondary:
+      balanced_accuracy: true
+      auc: true
+      prediction_flip_rate: true
+  outputs:
+    subject_effects_csv: results/step11/experiment2/step11_exp2_subject_effects.csv
+    summary_csv: results/step11/experiment2/step11_exp2_summary.csv
+
+experiment3a_test:
+  identity_check:
+    atol: 1.0e-08
+    rtol: 1.0e-06
+    fail_on_violation: true
+  near_zero_displacement:
+    abs_tol: 1.0e-08
+    relative_tol_of_median_norm: 1.0e-03
+    cosine_when_undefined: nan
+  nulls:
+    random_direction:
+      enabled: true
+      n_draws: 10000
+      seed: 11126
+      distribution: gaussian_unit_sphere
+      statistics: [mean_signed_cosine, mean_signed_projection]
+      two_sided: true
+    sign_flip:
+      enabled: true
+      n_permutations: 10000
+      seed: 11127
+      statistics: [mean_signed_projection, mean_ad_logit_change]
+      two_sided: true
+      family: [condition]
+      max_statistic_correction: true
+  uncertainty:
+    bootstrap:
+      enabled: true
+      n_resamples: 10000
+      cluster_unit: participant_id
+      method: percentile
+      ci_level: 0.95
+      seed: 11128
+  outputs:
+    subject_csv: results/step11/experiment3a/step11_exp3a_subject_geometry.csv
+    summary_csv: results/step11/experiment3a/step11_exp3a_summary.csv
+    null_distributions_csv: results/step11/experiment3a/step11_exp3a_null_distributions.csv
+
+figures:
+  enabled: true
+  formats: [pdf, png]
+  dpi: 300
+  source_data_suffix: "_source_data.csv"
+  colors:
+    conditions_key: step6_conditions
+    diagnosis_key: diagnosis_groups
+    reference_key: reference
+    steering_key: step9_steering
+  panels_by: stream
+  items:
+    test_exp1:
+      enabled: true
+      basename: step11_test_exp1
+      title: "Test Figure 1: Experiment 1 layer-12 nuisance decoding (FINAL_TEST)"
+    test_exp2:
+      enabled: true
+      basename: step11_test_exp2
+      title: "Test Figure 2: Experiment 2 paired delta AD logit (FINAL_TEST)"
+    test_exp3a:
+      enabled: true
+      basename: step11_test_exp3a
+      title: "Test Figure 3: Experiment 3A geometry (FINAL_TEST)"
+    test_exp3b:
+      enabled: true
+      basename: step11_test_exp3b
+      title: "Test Figure 4: Experiment 3B activation steering (FINAL_TEST)"
+    dev_vs_test_synthesis:
+      enabled: true
+      basename: step11_dev_vs_test_synthesis
+      title: "Development vs. independent test: primary endpoints"
+
+validation:
+  assert_lock_written_before_any_final_test_read: true
+  assert_final_models_fit_on_dev_only: true
+  assert_layer12_only: true
+  assert_steering_layer11_only: true
+  assert_no_test_based_hyperparameter_selection: true
+  assert_no_test_based_layer_selection: true
+  assert_no_test_based_control_redesign: true
+  assert_dev_and_test_never_pooled_for_primary_analysis: true
+  assert_full_and_pat_both_reported: true
+  assert_subject_level_independence: true
+  assert_figures_exist: true
+  assert_source_data_for_every_figure: true
+  assert_no_hardcoded_colors_in_figures_source: true
+  color_literal_patterns:
+    - "#[0-9a-fA-F]{6}"
+    - "color=\"(?!\\{)[a-z]+\""
+    - "color='(?!\\{)[a-z]+'"
+  assert_leakage_audit_complete: true
+  assert_no_p_below_floor: true
+  required_artefacts:
+    - results/step11/lock/test_lock_manifest.json
+    - results/step11/step11_model_index.csv
+    - results/step11/step11_test_index.csv
+    - results/step11/experiment1/step11_exp1_metrics.csv
+    - results/step11/experiment2/step11_exp2_summary.csv
+    - results/step11/experiment3a/step11_exp3a_summary.csv
+    - results/hubert/step9/exp3b_summary.csv
+
+report:
+  sections: [A, B, C, D, E, F, G, H, I, J, K, L, M]
+  hubert_checkpoint: facebook/hubert-large-ls960-ft
+  hubert_frozen: true
+  interpretation_ladder:
+    - "1. Experiment 1: is the nuisance decodable at layer 12 in independent subjects?"
+    - "2. Experiment 2: does the prespecified intervention change the frozen AD prediction in independent subjects?"
+    - "3. Experiment 3A: does the nuisance-induced movement align with the DEV-frozen AD direction in independent subjects?"
+    - "4. Experiment 3B: does the DEV-estimated steering direction alter AD predictions in independent subjects?"
+  verbatim_caveats:
+    causality: >-
+      Activation steering demonstrates a causal intervention on the model's
+      internal representation. It does not establish a biological or clinical
+      causal mechanism of Alzheimer's disease.
+    not_a_selection: >-
+      Layer 12 (readout) and layer 11 (steering) are the DEVELOPMENT-selected
+      sites, fixed before FINAL_TEST was opened, and are not re-derived or
+      re-optimised here. A null test result is retained and reported, not
+      treated as a reason to revise the pipeline.
+    single_pass: >-
+      The n=71 FINAL_TEST cohort is evaluated exactly once by this step. Once
+      consumed it is not returned to for further tuning of any kind.
+
+outputs:
+  step11_dir: results/step11
+  reports_dir: reports/step11
+
+  lock_dir: results/step11/lock
+  lock_manifest_json: results/step11/lock/test_lock_manifest.json
+  config_hashes_csv: results/step11/lock/config_hashes.csv
+  software_environment_json: results/step11/lock/software_environment.json
+
+  test_index_csv: results/step11/step11_test_index.csv
+  cohort_accounting_csv: results/step11/step11_cohort_accounting.csv
+
+  run_metadata_json: results/step11/step11_run_metadata.json
+  leakage_audit_csv: results/step11/step11_leakage_audit.csv
+  validation_report_txt: results/step11/step11_validation_report.txt
+  final_report_md: reports/step11/final_test_report.md
+  dev_vs_test_table_csv: results/step11/step11_dev_vs_test_comparison.csv
+
+  shard_dir: results/step11/shards
+  shard_pooled_pattern: "results/step11/shards/pooled_{stream}.npz"
+  shard_qc_pattern: "results/step11/shards/qc_{stream}.csv"
+  shard_metadata_pattern: "results/step11/shards/run_metadata_{stream}.json"
+  subject_csv: results/step11/experiment3b/step11_exp3b_subject_steering.csv
+  controls_csv: results/step11/experiment3b/step11_exp3b_control_steering.csv
+  sanity_checks_csv: results/step11/experiment3b/step11_exp3b_sanity_checks.csv
+  activation_qc_csv: results/step11/experiment3b/step11_exp3b_activation_qc.csv
+  summary_csv: results/step11/experiment3b/step11_exp3b_summary.csv
+  dose_response_csv: results/step11/experiment3b/step11_exp3b_dose_response.csv
+  statistical_tests_csv: results/step11/experiment3b/step11_exp3b_statistical_tests.csv
+  control_comparison_csv: results/step11/experiment3b/step11_exp3b_observed_vs_controls.csv
