@@ -31,3 +31,7 @@
 - `src/`: Python called by the scripts.
 - `config/`: YAML configuration for every step.
 - `tests/`: unit and identity checks (`python tests/<file>.py`).
+
+## License
+
+MIT, see `LICENSE`. The ADReSSo data are not included and remain subject to their own terms of use.
