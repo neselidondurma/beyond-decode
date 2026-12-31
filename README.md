@@ -1,4 +1,10 @@
-# icassp-acc-conf
+# Beyond Decodability: Do Acoustic Factors Drive Predictions in Speech-Based Alzheimer’s Assessment?
+
+**Research code · Submitted to ICASSP 2027 (decision pending)**
+
+[Preprint](https://arxiv.org/abs/2610.01846) · [Author website](https://neselidondurma.github.io/)
+
+This repository accompanies our study of acoustic confounding in speech-based Alzheimer’s disease assessment. We use controlled acoustic counterfactuals and representation-level interventions to investigate how noise and reverberation affect predictions from self-supervised speech representations while holding the underlying speech content fixed.
 
 ## Setup
 
